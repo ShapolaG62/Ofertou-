@@ -25,7 +25,7 @@ const MARCA_POR_SLUG = Object.fromEntries(MARCAS.map(m => [slug(m), m]));
 
 const h = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const LOJAS = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', aliexpress: 'AliExpress', kabum: 'KaBuM!' };
+const LOJAS = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', aliexpress: 'AliExpress', kabum: 'KaBuM!', tiktokshop: 'TikTok Shop' };
 const slugOferta = o => `${slug(o.produto).slice(0, 80)}-${o.id}`;
 
 // Tipos de produto no ar por categoria (só os com ofertas suficientes viram página)

@@ -928,6 +928,20 @@
               <p class="hint">Programa Parceiro Magalu / Magazine Você. Cole o link da sua loja (ex.: <code>magazinevoce.com.br/magazinesualoja</code>) ou só o nome. Com ele, o site <b>minera as ofertas da Magalu automaticamente</b> pela sua loja e todos os links já saem com a sua comissão.</p>
               <label class="field">Nome da sua loja <input type="text" name="magalu_store" placeholder="magazinesualoja"></label>
             </div>
+            <div class="store-card" id="tiktok-card">
+              <h4>TikTok Shop</h4>
+              <p class="hint">Pela API oficial de afiliados para <b>criadores</b>. O TikTok Shop bloqueia robôs, então sem isto ele não é minerado.</p>
+              <ol class="hint" style="padding-left:18px">
+                <li>Cadastre-se como parceiro em <a href="https://partner.tiktokshop.com" target="_blank" rel="noopener">partner.tiktokshop.com</a> e crie um app da categoria <b>Affiliate</b>.</li>
+                <li>Peça ao gerente de parceria do TikTok para liberar o app para <b>criadores</b> (escopos "Read Creator Affiliate Collaborations" e "Read Affiliate Share Link").</li>
+                <li>No app, cadastre este endereço de retorno: <code id="tiktok-retorno" style="word-break:break-all">…/api/admin/tiktok/callback</code></li>
+                <li>Cole o App Key e o App Secret, salve e clique em <b>Conectar conta de criador</b>.</li>
+              </ol>
+              <label class="field">App Key <input type="text" name="tiktok_app_key" autocomplete="off"></label>
+              <label class="field" style="margin-top:8px">App Secret <input type="password" name="tiktok_app_secret" autocomplete="off" data-secret></label>
+              <p class="hint" id="tiktok-estado" style="margin-top:8px">Verificando a conexão…</p>
+              <a class="btn small" id="tiktok-conectar" href="/api/admin/tiktok/conectar" target="_top">Conectar conta de criador</a>
+            </div>
             <div class="store-card">
               <h4>Shein e Temu</h4>
               <p class="hint">Não há API pública de produtos. Gere o link de afiliado no painel do programa de cada loja e cole no campo "Seu link de afiliado" ao cadastrar a oferta manualmente.</p>
@@ -2278,7 +2292,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
 </dialog>
 
 <script src="/js/menu-celular.js?v=20261335"></script>
-<script src="/js/admin.js?v=20261339"></script>
+<script src="/js/admin.js?v=20261340"></script>
 <script src="/js/wa-temas.js?v=20261335"></script>
 <script src="/js/envio-resultados.js?v=20261335"></script>
 <script src="/js/wa-proprio.js?v=20261335"></script>

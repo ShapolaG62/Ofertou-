@@ -15,7 +15,7 @@ const whatsapp = require('./whatsapp');
 
 const POR_ENVIO = 20;
 const NA_IMAGEM = 10;
-const LOJAS = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', aliexpress: 'AliExpress', kabum: 'KaBuM!', shein: 'Shein', temu: 'Temu' };
+const LOJAS = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', aliexpress: 'AliExpress', kabum: 'KaBuM!', tiktokshop: 'TikTok Shop', shein: 'Shein', temu: 'Temu' };
 const NA_LOJA = { mercadolivre: 'no Mercado Livre', amazon: 'na Amazon', shopee: 'na Shopee', magalu: 'na Magalu', aliexpress: 'no AliExpress', kabum: 'na KaBuM!', shein: 'na Shein', temu: 'na Temu' };
 const reais = v => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const emAndamento = new Set();

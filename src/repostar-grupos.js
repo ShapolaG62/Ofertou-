@@ -330,7 +330,7 @@ async function ofertaDaMensagem(cid, item) {
 // Motivo para não repostar (ou null)
 function barrar(cid, s, a, o) {
   const clientes = require('./clientes');
-  const nome = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', kabum: 'KaBuM!', aliexpress: 'AliExpress' }[o.store_id] || o.store_id;
+  const nome = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', kabum: 'KaBuM!', aliexpress: 'AliExpress', tiktokshop: 'TikTok Shop' }[o.store_id] || o.store_id;
   if (a.lojas.length && !a.lojas.includes(o.store_id)) return `A ${nome} não está entre as lojas escolhidas.`;
   if (!clientes.lojasComAfiliado(s).includes(o.store_id)) return `Seu link de afiliado da ${nome} não está configurado: a venda não renderia comissão.`;
   if (Number(o.desconto_pct) < a.desconto_min) return `Desconto de ${Math.round(o.desconto_pct)}%, abaixo do mínimo de ${a.desconto_min}%.`;

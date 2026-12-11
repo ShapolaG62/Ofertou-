@@ -274,7 +274,7 @@ function tituloCurto(t) {
 
 // Texto de uma oferta pelo modelo do dono (Painel → Redes sociais → Modelo da mensagem; vazio = padrão).
 // O mesmo modelo é usado na tela de postagens (public/js/modelo-post.js) e nas postagens agendadas.
-const LOJAS_NOME = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', shein: 'Shein', aliexpress: 'AliExpress', kabum: 'KaBuM!', temu: 'Temu' };
+const LOJAS_NOME = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee', magalu: 'Magalu', shein: 'Shein', aliexpress: 'AliExpress', kabum: 'KaBuM!', tiktokshop: 'TikTok Shop', temu: 'Temu' };
 function valoresDoModelo(o, link) {
   const seen = o.last_seen_at && new Date(String(o.last_seen_at).replace(' ', 'T') + 'Z');
   return {

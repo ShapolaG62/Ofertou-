@@ -46,6 +46,14 @@ const DEFAULTS = {
   shopee_app_id: '',
   shopee_app_secret: '',
   shopee_afiliado_id: '',        // ID de afiliado da Shopee (vai nos links quando não há a API)
+  tiktok_app_key: '',            // TikTok Shop: app de parceiro (Partner Center) com a Affiliate Creator API
+  tiktok_app_secret: '',
+  tiktok_access_token: '',       // conta de criador conectada (src/stores/tiktokshop.js); renova sozinho
+  tiktok_refresh_token: '',
+  tiktok_token_expira: '',
+  tiktok_refresh_expira: '',
+  tiktok_criador: '',
+  tiktok_conectar_estado: '',    // proteção da volta da tela de autorização (state)
   aliexpress_app_key: '',
   aliexpress_app_secret: '',
   aliexpress_tracking_id: '',
@@ -216,12 +224,13 @@ const PUBLIC_KEYS = ['whatsapp_link', 'telegram_link', 'instagram_user', 'adsens
 
 // Chaves que nunca saem do servidor em texto puro (nem para o painel). As de serviços antigos continuam aqui porque
 // os valores podem seguir salvos no banco.
-const SECRET_KEYS = ['ml_client_secret', 'shopee_app_secret', 'aliexpress_app_secret', 'google_client_secret',
+const SECRET_KEYS = ['ml_client_secret', 'shopee_app_secret', 'tiktok_app_secret', 'tiktok_access_token', 'tiktok_refresh_token', 'aliexpress_app_secret', 'google_client_secret',
   'telegram_bot_token', 'facebook_page_token', 'x_api_secret', 'x_access_token', 'x_access_secret',
   'zapi_token', 'zapi_client_token', 'evolution_api_key', 'zapi2_token', 'ganhos_awin_token', 'mp_access_token', 'mp_mkt_client_secret', 'smtp_pass', 'rc_chave_secreta', 'rc_webhook_auth'];
 
 // Chaves internas que o painel não pode alterar pela tela de configurações.
-const INTERNAL_KEYS = ['mineracao_palavras_proibidas', 'ml_coleta_ofertas_em', 'ml_coleta_cupons_em', 'admin_password_hash', 'mining_cursor', 'agenda_ultimas', 'agenda_cupons_pos', 'agenda_cupons_ultima', 'ganhos_ml_estimado', 'ml_varredura', 'extensao_leitor_chave'];
+const INTERNAL_KEYS = ['mineracao_palavras_proibidas', 'ml_coleta_ofertas_em', 'ml_coleta_cupons_em', 'admin_password_hash', 'mining_cursor', 'agenda_ultimas', 'agenda_cupons_pos', 'agenda_cupons_ultima', 'ganhos_ml_estimado', 'ml_varredura', 'extensao_leitor_chave',
+  'tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expira', 'tiktok_refresh_expira', 'tiktok_criador', 'tiktok_conectar_estado'];
 
 for (const [key, value] of Object.entries(DEFAULTS)) {
   db.run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', key, value);

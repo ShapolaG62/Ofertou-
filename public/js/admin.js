@@ -1165,6 +1165,28 @@ async function loadSettings() {
   previaModelo();
   carregarGruposConvite();
   carregarGrupoAutomacao();
+  carregarTikTok().catch(() => {});
+}
+
+// TikTok Shop: situação da conta de criador conectada (src/stores/tiktokshop.js)
+async function carregarTikTok() {
+  if (!$('#tiktok-card')) return;
+  const e = await api('/api/admin/tiktok/estado');
+  $('#tiktok-retorno').textContent = e.retorno;
+  const vence = e.conexao_vence ? new Date(e.conexao_vence).toLocaleDateString('pt-BR') : '';
+  $('#tiktok-estado').innerHTML = !e.app ? 'Salve o App Key e o App Secret para poder conectar.'
+    : e.conectado ? `<b>Conectado</b>${e.criador ? ` como ${esc(e.criador)}` : ''}${vence ? ` · autorização válida até ${vence}` : ''}. A mineração já usa o TikTok Shop.`
+    : 'App salvo, falta <b>conectar a conta de criador</b>.';
+  $('#tiktok-conectar').textContent = e.conectado ? 'Conectar de novo' : 'Conectar conta de criador';
+  $('#tiktok-conectar').classList.toggle('primary', e.app && !e.conectado);
+}
+// Volta da tela de autorização do TikTok (?tiktok=conectado ou ?tiktok_erro=…)
+{
+  const q = new URLSearchParams(location.search);
+  if (q.has('tiktok') || q.has('tiktok_erro')) {
+    setTimeout(() => globalMsg(q.has('tiktok') ? 'Conta de criador do TikTok Shop conectada.' : q.get('tiktok_erro'), q.has('tiktok')), 400);
+    history.replaceState(null, '', `${location.pathname}${location.hash}`);
+  }
 }
 
 // Grupo de automação

@@ -10,6 +10,7 @@
     { id: 'shein', name: 'Shein', color: '#222222' },
     { id: 'aliexpress', name: 'AliExpress', color: '#e62e04' },
     { id: 'kabum', name: 'KaBuM!', color: '#ff6500' },
+    { id: 'tiktokshop', name: 'TikTok Shop', color: '#fe2c55' },
     { id: 'temu', name: 'Temu', color: '#fb7701' },
   ];
   const STORE_BY_ID = Object.fromEntries(STORES.map(s => [s.id, s]));

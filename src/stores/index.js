@@ -6,9 +6,10 @@ const aliexpress = require('./aliexpress');
 const shopee = require('./shopee');
 const kabum = require('./kabum');
 const magalu = require('./magalu');
+const tiktokshop = require('./tiktokshop');
 const { shein, temu } = require('./manual');
 
-const STORES = [mercadolivre, amazon, shopee, magalu, shein, aliexpress, kabum, temu];
+const STORES = [mercadolivre, amazon, shopee, magalu, shein, aliexpress, kabum, tiktokshop, temu];
 const BY_ID = Object.fromEntries(STORES.map(s => [s.id, s]));
 
 const getStore = id => BY_ID[id] || null;

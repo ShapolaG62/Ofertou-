@@ -383,6 +383,39 @@ router.get('/api/admin/store-list', (req, res) => {
   res.json(STORES.map(s => ({ id: s.id, name: s.name, automatic: s.automatic })));
 });
 
+// ── TikTok Shop: conectar a conta de criador (src/stores/tiktokshop.js) ───────
+// No app do Partner Center, o endereço de retorno (redirect URL) é <site>/api/admin/tiktok/callback.
+router.get('/api/admin/tiktok/estado', (req, res) => {
+  const s = settings.getAll();
+  const vence = Number(s.tiktok_refresh_expira) || 0;
+  res.json({ app: Boolean(s.tiktok_app_key && s.tiktok_app_secret), conectado: Boolean(s.tiktok_refresh_token),
+    criador: s.tiktok_criador || '', conexao_vence: vence ? new Date(vence * 1000).toISOString() : null,
+    retorno: `${String(s.site_url || '').replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`}/api/admin/tiktok/callback` });
+});
+router.get('/api/admin/tiktok/conectar', (req, res) => {
+  const s = settings.getAll();
+  if (!s.tiktok_app_key || !s.tiktok_app_secret) return res.redirect('/admin?tiktok_erro=' + encodeURIComponent('Salve o App Key e o App Secret antes de conectar.') + '#aff');
+  const estado = crypto.randomBytes(16).toString('hex');
+  settings.set('tiktok_conectar_estado', estado);
+  res.redirect(require('../stores/tiktokshop').linkDeConexao(s, estado));
+});
+router.get('/api/admin/tiktok/callback', async (req, res) => {
+  const s = settings.getAll();
+  const volta = (q) => res.redirect(`/admin?${q}#aff`);
+  const estado = String(req.query.state || '');
+  // O "state" precisa ser o que este painel gerou agora há pouco (protege contra conexão forjada)
+  const esperado = String(s.tiktok_conectar_estado || '');
+  if (!estado || !esperado || estado.length !== esperado.length || !crypto.timingSafeEqual(Buffer.from(estado), Buffer.from(esperado))) {
+    return volta('tiktok_erro=' + encodeURIComponent('A conexão não foi iniciada por este painel. Clique em "Conectar conta de criador" de novo.'));
+  }
+  settings.set('tiktok_conectar_estado', '');
+  if (!req.query.code) return volta('tiktok_erro=' + encodeURIComponent('A autorização foi cancelada no TikTok.'));
+  try {
+    await require('../stores/tiktokshop').trocarCodigo(String(req.query.code), s);
+    volta('tiktok=conectado');
+  } catch (err) { volta('tiktok_erro=' + encodeURIComponent(err.message)); }
+});
+
 // ── Atendimento: conversas, pedidos às lojas e números de cada loja ──────────
 router.get('/api/admin/atendimento', (req, res) => {
   const chat = require('../chat'), pedidosLoja = require('../pedidos-loja');
