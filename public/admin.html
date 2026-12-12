@@ -100,6 +100,19 @@
   th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
   th { color: var(--muted); font-size: 12px; font-weight: 700; }
   td.num { white-space: nowrap; }
+  /* Área quente */
+  .aq-palco { position: relative; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-top: 10px; }
+  .aq-palco iframe, .aq-palco canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; border: 0; pointer-events: none; }
+  .aq-palco iframe { background: #fff; }
+  .aq-legenda { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .aq-legenda i { flex: 0 1 180px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #3b82f6, #22c55e, #facc15, #f97316, #e5484d); }
+  .aq-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px; }
+  .aq-grade .panel { margin: 0; min-width: 0; }
+  .aq-lista { max-height: 420px; overflow: auto; }
+  .aq-lista td { vertical-align: middle; }
+  .aq-prod { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .aq-prod img { width: 40px; height: 40px; flex: 0 0 40px; object-fit: contain; background: #fff; border-radius: 8px; }
+  .aq-prod a { overflow-wrap: anywhere; }
   .offer-img { width: 46px; height: 46px; object-fit: contain; background: #fff; border-radius: 8px; }
   .offer-title { max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .old { color: var(--dim); text-decoration: line-through; font-size: 12px; }
@@ -789,6 +802,7 @@
         <div class="logo side-logo" style="display:none;padding:2px 6px 8px"><img src="/images/capi-76.png" alt=""><span>Ofertou<b>!</b></span><em class="logo-tag">Painel</em></div>
         <input type="search" id="painel-busca" class="painel-busca" placeholder="Ir para a seção…" aria-label="Buscar seção do painel" autocomplete="off">
         <button class="tab active" data-tab="dash"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel</span></button>
+        <button class="tab" data-tab="aq"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.5 3 4 5.4 4 8a4 4 0 0 1-8 0c0-1.2.4-2.3 1-3.3"/><path d="M12 21a7 7 0 0 0 7-7c0-3.5-2.2-6.7-4.2-8.8"/><path d="M12 21a7 7 0 0 1-7-7c0-2 .8-3.9 2-5.5"/></svg><span>Área quente</span></button>
         <p class="side-grupo">Conteúdo</p>
         <button class="tab" data-tab="offers"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/></svg><span>Ofertas</span></button>
         <button class="tab" data-tab="mining"><svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6M4 20l9-9M15 3l6 6-3 1-4-4z"/></svg><span>Mineração</span></button>
@@ -2025,6 +2039,37 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
     </div>
 
     <!-- ACESSOS SUSPEITOS (varredura de IP) -->
+    <div class="tab-body hidden" data-body="aq">
+      <div class="panel">
+        <h2>Mapa de calor</h2>
+        <p class="hint">Onde as pessoas passam o mouse e onde clicam (no celular, os toques). Quanto mais <b style="color:#e5484d">vermelho</b>, mais gente. Só entra quem aceitou os cookies de estatística, sem identificar ninguém; você (admin logado) não entra no mapa.</p>
+        <form id="aq-form" class="grid" style="align-items:end">
+          <label class="field">Página <select name="pagina" id="aq-pagina"></select></label>
+          <label class="field">Aparelho <select name="aparelho"><option value="computador">Computador</option><option value="celular">Celular</option></select></label>
+          <label class="field">Mostrar <select name="tipo"><option value="mov">Onde o mouse passou</option><option value="clique">Onde clicaram</option></select></label>
+          <label class="field">Período <select name="dias"><option value="1">Hoje</option><option value="7" selected>Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option></select></label>
+        </form>
+        <p class="hint" id="aq-info" style="margin-top:8px"></p>
+        <div class="aq-palco" id="aq-palco"><iframe id="aq-frame" title="Prévia da página" tabindex="-1" aria-hidden="true"></iframe><canvas id="aq-calor" aria-label="Mapa de calor"></canvas></div>
+        <div class="aq-legenda"><span>Pouco</span><i></i><span>Muito</span></div>
+      </div>
+      <div class="aq-grade">
+        <div class="panel"><h2>Áreas mais clicadas</h2><div class="table-wrap aq-lista"><table><thead><tr><th>Área</th><th class="hide-sm">Página</th><th class="num">Cliques</th></tr></thead><tbody id="aq-areas"></tbody></table></div></div>
+        <div class="panel"><h2>Páginas mais visitadas</h2><div class="table-wrap aq-lista"><table><thead><tr><th>Página</th><th>Aparelho</th><th class="num">Visitas</th></tr></thead><tbody id="aq-paginas"></tbody></table></div></div>
+        <div class="panel"><h2>Produtos mais clicados</h2><div class="table-wrap aq-lista"><table><thead><tr><th>Produto</th><th class="num">Cliques</th></tr></thead><tbody id="aq-produtos"></tbody></table></div></div>
+        <div class="panel"><h2>Mais pesquisados</h2><div class="table-wrap aq-lista"><table><thead><tr><th>Termo</th><th class="num">Buscas</th></tr></thead><tbody id="aq-buscas"></tbody></table></div></div>
+      </div>
+      <div class="panel">
+        <h2>Prioridade de mineração</h2>
+        <p class="hint">Os termos mais pesquisados e os produtos mais clicados dos <b>últimos 3 dias</b> (pelo menos 2 vezes) entram <b>primeiro</b> em cada rodada da mineração, em todas as lojas. A lista muda sozinha conforme o uso do site.</p>
+        <form class="settings-form grid" style="align-items:end">
+          <label class="field">Termos com prioridade por rodada (0 = desligado) <input type="number" name="aq_prioridade_qtd" min="0" max="40"></label>
+          <label class="field">Mapa de calor <select name="aq_ativa"><option value="1">Ligado</option><option value="0">Desligado</option></select></label>
+          <div class="actions" style="margin:0"><button class="btn primary" type="submit">Salvar</button></div>
+        </form>
+        <div class="table-wrap aq-lista" style="margin-top:10px"><table><thead><tr><th>#</th><th>Termo</th><th>Por quê</th></tr></thead><tbody id="aq-prioridade"></tbody></table></div>
+      </div>
+    </div>
     <div class="tab-body hidden" data-body="acessos">
       <div class="panel">
         <h2>Varredura de IP</h2>
@@ -2293,7 +2338,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
 </dialog>
 
 <script src="/js/menu-celular.js?v=20261335"></script>
-<script src="/js/admin.js?v=20261341"></script>
+<script src="/js/admin.js?v=20261342"></script>
 <script src="/js/wa-temas.js?v=20261335"></script>
 <script src="/js/envio-resultados.js?v=20261335"></script>
 <script src="/js/wa-proprio.js?v=20261335"></script>

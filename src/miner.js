@@ -54,15 +54,19 @@ async function mineStore(store, terms, s, log, { varredura = false, consulta = f
   // rodada inteira ficava presa esperando por ela (nada de mineração nova nem de termos de marca).
   const proprio = Boolean(store.tempoMaxMin) && !consulta;
   const limite = proprio ? Date.now() + (Number(settings.get(`mining_tempo_${store.id}_min`)) || store.tempoMaxMin) * 60000 : Infinity;
-  let cursor = 0;
+  let cursor = 0, todos = [], prio = [];
   if (proprio) {
-    const todos = settings.getSearchTerms();
+    todos = settings.getSearchTerms();
     cursor = (Number(settings.get(`mining_cursor_${store.id}`)) || 0) % Math.max(1, todos.length);
-    terms = [...todos.slice(cursor), ...todos.slice(0, cursor)];
+    // Os termos de prioridade (Área quente: mais procurados e mais clicados) vão na frente, sem mexer no marcador
+    prio = terms.filter(t => t.prioridade);
+    const naFrente = new Set(prio.map(t => t.query.toLowerCase()));
+    terms = [...prio, ...[...todos.slice(cursor), ...todos.slice(0, cursor)].filter(t => !naFrente.has(t.query.toLowerCase()))];
   }
+  const posLista = i => (cursor + Math.max(0, i - prio.length)) % Math.max(1, todos.length);
   for (let i = 0; i < terms.length; i++) {
     if (parar) { lastStatus = 'stopped'; lastMessage = `Parada pelo administrador (${i} de ${terms.length} termos)`; break; }
-    if (Date.now() > limite) { lastMessage = `Tempo da rodada acabou: ${i} termos agora, continua do termo ${(cursor + i) % terms.length + 1} na próxima`; break; }
+    if (Date.now() > limite) { lastMessage = `Tempo da rodada acabou: ${i} termos agora, continua do termo ${posLista(i) + 1} na próxima`; break; }
     const term = terms[i];
     let result;
     try {
@@ -90,7 +94,7 @@ async function mineStore(store, terms, s, log, { varredura = false, consulta = f
       }
     }
     // Termo feito: a próxima rodada desta loja começa no seguinte
-    if (proprio) settings.set(`mining_cursor_${store.id}`, String((cursor + i + 1) % terms.length));
+    if (proprio && !term.prioridade) settings.set(`mining_cursor_${store.id}`, String((posLista(i) + 1) % Math.max(1, todos.length)));
     if (i < terms.length - 1) await esperar(DELAY_BETWEEN_QUERIES_MS);
   }
 
@@ -158,6 +162,19 @@ function nextBatch(all) {
   return batch;
 }
 
+// Prioridade de mineração (Painel → Área quente): os termos mais procurados no site e os dos produtos mais clicados
+// nos últimos 3 dias entram primeiro em cada rodada (até aq_prioridade_qtd), antes do lote normal da lista.
+function comPrioridade(lote) {
+  let prio = [];
+  try { prio = require('./area-quente').prioridadeMineracao(); } catch (err) { console.error('[MINER] prioridade:', err.message); }
+  if (!prio.length) return lote;
+  const lista = settings.getSearchTerms();
+  const chave = q => String(q).toLowerCase().trim();
+  const naFrente = prio.map(p => ({ query: p.termo, cat: (lista.find(t => chave(t.query) === chave(p.termo)) || {}).cat || null, prioridade: true }));
+  const ja = new Set(naFrente.map(t => chave(t.query)));
+  return [...naFrente, ...lote.filter(t => !ja.has(chave(t.query)))];
+}
+
 // options.query: busca um termo específico; options.storeIds: limita às lojas indicadas.
 // options.escolhidas: na busca pontual, as lojas marcadas são mineradas mesmo se estiverem desligadas na automática.
 async function runMining(options = {}) {
@@ -165,7 +182,7 @@ async function runMining(options = {}) {
   parar = false;
   const s = settings.getAll();
   const enabled = settings.getEnabledStores();
-  const terms = options.query ? [{ query: options.query, cat: null }] : nextBatch(settings.getSearchTerms());
+  const terms = options.query ? [{ query: options.query, cat: null }] : comPrioridade(nextBatch(settings.getSearchTerms()));
   const stores = STORES.filter(st => !options.storeIds || options.storeIds.includes(st.id));
   const log = msg => console.log(`[MINER] ${msg}`);
 

@@ -491,6 +491,9 @@ router.post('/api/admin/acessos/geoip/atualizar', (req, res) => {
 // ── Avisos na entrada (janelas na tela de ofertas) ──
 const avisos = require('../avisos');
 const respostaAvisos = () => ({ avisos: avisos.listar(), tipos: avisos.TIPOS, publicos: avisos.PUBLICOS, frequencias: avisos.FREQUENCIAS, max: avisos.MAX_ATIVOS });
+// Área quente: mapa de calor, áreas e produtos mais clicados, mais procurados e a prioridade de mineração
+router.get('/api/admin/area-quente', (req, res) => res.json(require('../area-quente').resumo({ dias: req.query.dias, pagina: req.query.pagina })));
+router.get('/api/admin/area-quente/mapa', (req, res) => res.json(require('../area-quente').mapa(req.query)));
 router.get('/api/admin/avisos', (req, res) => res.json(respostaAvisos()));
 router.post('/api/admin/avisos', (req, res) => {
   try { avisos.salvar(req.body); res.json(respostaAvisos()); } catch (err) { res.status(err.status || 400).json({ error: err.message }); }

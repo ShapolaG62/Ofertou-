@@ -50,6 +50,7 @@ function pagina() {
 <link rel="stylesheet" href="/css/site.css?v=${v}">
 <script src="/js/tema.js?v=${v}"></script>
 <script src="/js/cookies.js?v=${v}"></script>
+<script src="/js/area-quente.js?v=20261400" defer></script>
 <script src="/js/rodape-legal.js?v=${v}" defer></script>
 <script src="/js/ferramenta.js?v=${v}" defer></script>
 </head><body>

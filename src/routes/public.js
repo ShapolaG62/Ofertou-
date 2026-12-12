@@ -68,6 +68,7 @@ router.post('/api/offers/termo', listaPronta, (req, res) => {
   if (!contaBuscaLimiter.hit(req.ip)) {
     const r = require('../busca-ofertas').buscar({ q, por: 1 }, { comissao: false });
     require('../buscas-termos').registrar(q, r.aproximado ? 0 : r.total);
+    require('../area-quente').busca(q); // Área quente: termos mais procurados por dia (prioridade de mineração)
   }
   res.json(require('../termos-busca').pedir(q, req.ip));
 });
@@ -225,6 +226,7 @@ router.get('/oferta/:slug', (req, res) => {
   const robo = ROBO_PREVIA.test(String(req.get('user-agent') || '')) || /bot|crawl|spider|slurp|headless/i.test(String(req.get('user-agent') || ''));
   if (!robo) {
     db.run('UPDATE offers SET link_clicks = link_clicks + 1 WHERE id = ?', id);
+    require('../area-quente').cliqueProduto(id); // Área quente: produtos mais clicados por dia
     const painel = require('../admin-painel');
     painel.registrarClique(offer, painel.origemDoClique(req, req.hostname));
   }
@@ -289,6 +291,16 @@ router.post('/api/anuncie', (req, res) => {
 router.get('/publicidade/:id', (req, res) => {
   const link = banners.click(Number(req.params.id));
   res.redirect(link || '/');
+});
+
+// Área quente: posições do mouse, toques e cliques enviados pela página (public/js/area-quente.js), só de quem
+// aceitou os cookies de estatística. O administrador logado não entra no mapa. No máximo 30 lotes por minuto por IP.
+const aqLimiter = createLimiter(30, 1);
+router.post('/api/aq', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (require('../settings').get('aq_ativa') === '0' || aqLimiter.hit(req.ip) || require('../auth').isLoggedIn(req)) return res.status(204).end();
+  require('../area-quente').receber(req.body || {});
+  res.status(204).end();
 });
 
 // Avisos na entrada (public/js/avisos-entrada.js)

@@ -105,6 +105,7 @@ const PAGINAS = {
   aff: ['Links de afiliado', 'Suas tags e credenciais de afiliado de cada loja. Ao salvar, todos os links das ofertas são atualizados.'],
   ads: ['Publicidade', 'Google AdSense, campanhas de anunciantes e pedidos de empresas que querem anunciar.'],
   avisos: ['Avisos na entrada', 'Mensagens que aparecem ao abrir o site: quem vê, em que período e quantas vezes.'],
+  aq: ['Área quente', 'Mapa de calor do site, áreas e produtos mais clicados, mais pesquisados e a prioridade de mineração.'],
   acessos: ['Acessos suspeitos', 'Contas usadas em lugares distantes em pouco tempo e consulta de localização por IP.'],
   membros: ['Membros dos grupos', 'Quantas pessoas entraram e saíram dos seus grupos de envio.'],
   site: ['Site', 'Links das redes sociais, Google Analytics e os dados do responsável pelo site (LGPD).'],
@@ -2830,3 +2831,84 @@ $('[data-body="ads"]').addEventListener('click', async e => {
     await loadAds();
   } catch (err) { globalMsg(err.message, false); }
 });
+
+
+// ── Área quente (src/area-quente.js): mapa de calor por cima da própria página e as listas ─────────────────
+const AQ = { dados: null, mapa: null };
+const AQ_PREVIA = { '/': '/', '/ofertas': '/ofertas/celulares', '/ajuda': '/ajuda', '/anuncie': '/anuncie', '/ferramenta': '/ferramenta', '/assinar': '/assinar', '/conta': '/conta', '/grupo': '/grupo' };
+const AQ_APARELHO = { celular: 'Celular', computador: 'Computador' };
+async function aqCarregar() {
+  const f = $('#aq-form');
+  const dias = f.dias.value;
+  AQ.dados = await api(`/api/admin/area-quente?dias=${dias}`);
+  const d = AQ.dados;
+  const sel = $('#aq-pagina');
+  if (!sel.options.length) sel.innerHTML = Object.entries(d.nomes_paginas).map(([p, n]) => `<option value="${esc(p)}">${esc(n)}</option>`).join('');
+  const nomePag = p => d.nomes_paginas[p] || p;
+  const vazio = (cols, t) => `<tr><td colspan="${cols}" class="hint">${t}</td></tr>`;
+  $('#aq-areas').innerHTML = d.areas.length ? d.areas.map(r => `<tr><td>${esc(r.area)}</td><td class="hide-sm">${esc(nomePag(r.pagina))}</td><td class="num"><b>${r.n}</b></td></tr>`).join('') : vazio(3, 'Ainda sem cliques neste período.');
+  $('#aq-paginas').innerHTML = d.paginas.length ? d.paginas.map(r => `<tr><td>${esc(nomePag(r.pagina))}</td><td>${AQ_APARELHO[r.aparelho] || esc(r.aparelho)}</td><td class="num"><b>${r.n}</b></td></tr>`).join('') : vazio(3, 'Ainda sem visitas neste período.');
+  $('#aq-produtos').innerHTML = d.produtos.length ? d.produtos.map(r => `<tr><td><div class="aq-prod"><img src="/api/img/${r.id}" alt="" loading="lazy">
+      <div>${r.original_url ? `<a class="link-btn" href="${esc(r.original_url)}" target="_blank" rel="noopener">${esc(r.produto)}</a>` : esc(r.produto)}
+      <br><small class="hint">${esc(r.plataforma || '')} · ${brl(r.preco_atual)}${r.no_ar ? '' : ' · fora do ar'}</small></div></div></td><td class="num"><b>${r.cliques}</b></td></tr>`).join('') : vazio(2, 'Nenhum produto clicado neste período.');
+  $('#aq-buscas').innerHTML = d.buscas.length ? d.buscas.map(r => `<tr><td><a class="link-btn" href="/?q=${encodeURIComponent(r.termo)}" target="_blank" rel="noopener">${esc(r.termo)}</a></td><td class="num"><b>${r.vezes}</b></td></tr>`).join('') : vazio(2, 'Nenhuma busca neste período.');
+  $('#aq-prioridade').innerHTML = d.prioridade.length ? d.prioridade.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.termo)}</b></td><td class="hint">${esc(r.motivo)}</td></tr>`).join('') : vazio(3, 'Nenhum termo com prioridade agora: aparece quando algo é pesquisado ou clicado pelo menos 2 vezes em 3 dias.');
+  await aqMapa();
+}
+
+async function aqMapa() {
+  const f = $('#aq-form');
+  const q = new URLSearchParams({ pagina: f.pagina.value || '/', aparelho: f.aparelho.value, tipo: f.tipo.value, dias: f.dias.value });
+  const m = AQ.mapa = await api(`/api/admin/area-quente/mapa?${q}`);
+  const largura = m.aparelho === 'celular' ? 390 : 1280;
+  const maxLinha = m.pontos.reduce((a, p) => Math.max(a, p[1]), 0);
+  const altura = Math.min(9000, Math.max(m.aparelho === 'celular' ? 1700 : 1100, (maxLinha + 20) * m.linha_px));
+  const palco = $('#aq-palco'), frame = $('#aq-frame'), tela = $('#aq-calor');
+  const escala = palco.clientWidth / largura;
+  palco.style.height = `${Math.round(altura * escala)}px`;
+  for (const el of [frame, tela]) { el.style.width = `${largura}px`; el.style.height = `${altura}px`; el.style.transform = `scale(${escala})`; }
+  const previa = AQ_PREVIA[m.pagina];
+  const src = previa ? `${previa}${previa.includes('?') ? '&' : '?'}aq=painel` : 'about:blank';
+  if (frame.dataset.src !== src) { frame.dataset.src = src; frame.src = src; }
+  aqDesenhar(tela, m, largura, altura);
+  const nome = AQ.dados?.nomes_paginas?.[m.pagina] || m.pagina;
+  $('#aq-info').textContent = m.total
+    ? `${nome} · ${AQ_APARELHO[m.aparelho]} · ${m.visitas} visita(s) e ${m.total} ${m.tipo === 'clique' ? 'clique(s)' : 'registro(s) de movimento'} no período.`
+    : `${nome} · ${AQ_APARELHO[m.aparelho]}: ainda sem dados neste período${m.aparelho === 'celular' && m.tipo === 'mov' ? ' (no celular não existe mouse: escolha "Onde clicaram")' : ''}.`;
+}
+
+// Mapa de calor: manchas suaves somadas e coloridas do azul (pouco) ao vermelho (muito)
+function aqDesenhar(tela, m, largura, altura) {
+  tela.width = largura; tela.height = altura;
+  const ctx = tela.getContext('2d');
+  ctx.clearRect(0, 0, largura, altura);
+  if (!m.pontos.length) return;
+  const colW = largura / m.colunas;
+  const raio = Math.max(18, colW * (m.tipo === 'clique' ? 1.4 : 1.8));
+  const max = m.pontos.reduce((a, p) => Math.max(a, p[2]), 1);
+  for (const [x, y, n] of m.pontos) {
+    const cx = (x + 0.5) * colW, cy = (y + 0.5) * m.linha_px;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, raio);
+    const forca = Math.min(1, 0.15 + Math.sqrt(n / max) * 0.85);
+    g.addColorStop(0, `rgba(0,0,0,${forca})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - raio, cy - raio, raio * 2, raio * 2);
+  }
+  const img = ctx.getImageData(0, 0, largura, altura);
+  const px = img.data;
+  const cores = [[59, 130, 246], [34, 197, 94], [250, 204, 21], [249, 115, 22], [229, 72, 77]];
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255;
+    if (!a) continue;
+    const t = Math.min(0.999, a) * (cores.length - 1), k = Math.floor(t), r = t - k;
+    const c0 = cores[k], c1 = cores[k + 1];
+    px[i] = c0[0] + (c1[0] - c0[0]) * r; px[i + 1] = c0[1] + (c1[1] - c0[1]) * r; px[i + 2] = c0[2] + (c1[2] - c0[2]) * r;
+    px[i + 3] = Math.min(200, 60 + a * 180);
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+document.querySelector('.tab[data-tab="aq"]')?.addEventListener('click', () => aqCarregar().catch(err => globalMsg(err.message, false)));
+$('#aq-form')?.addEventListener('change', e => (e.target.name === 'dias' ? aqCarregar() : aqMapa()).catch(err => globalMsg(err.message, false)));
+let aqRedim;
+addEventListener('resize', () => { clearTimeout(aqRedim); aqRedim = setTimeout(() => { if (AQ.mapa && !$('[data-body="aq"]').classList.contains('hidden')) aqMapa().catch(() => {}); }, 250); });

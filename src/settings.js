@@ -111,7 +111,9 @@ const DEFAULTS = {
   //  • Mercado Pago: Pix com QR code e cartão pelo checkout, confirmação automática.
   //  • Pix pela chave, transferência bancária e link de pagamento: o admin confirma cada pedido.
   mp_access_token: '',
-  mp_webhook_secret: '', // "Assinatura secreta" dos webhooks (Mercado Pago → Suas integrações → Webhooks)
+  mp_webhook_secret: '',
+  aq_ativa: '1',          // Área quente: mapa de calor do site (só de quem aceitou os cookies de estatística)
+  aq_prioridade_qtd: '15', // termos mais procurados/clicados que entram primeiro em cada rodada da mineração (0 = desligado) // "Assinatura secreta" dos webhooks (Mercado Pago → Suas integrações → Webhooks)
   mp_public_key: '',            // Public Key do Mercado Pago (formulário de cartão dentro do site; não é secreta)
   pag_mp_pix: '1',
   pag_mp_cartao: '1',
