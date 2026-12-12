@@ -738,8 +738,8 @@
         <h2>Criar senha do painel</h2>
         <p class="hint">Primeiro acesso. Escolha uma senha forte (mínimo <span id="min-pass">8</span> caracteres). Ela protege suas tags de afiliado e o controle do minerador.</p>
         <form id="setup-form" class="grid" style="grid-template-columns:1fr">
-          <label class="field">Nova senha <input type="password" name="password" autocomplete="new-password" required></label>
-          <label class="field">Repita a senha <input type="password" name="confirm" autocomplete="new-password" required></label>
+          <label class="field">Nova senha <input type="password" maxlength="200" name="password" autocomplete="new-password" required></label>
+          <label class="field">Repita a senha <input type="password" maxlength="200" name="confirm" autocomplete="new-password" required></label>
           <button class="btn primary" type="submit">Criar senha e entrar</button>
         </form>
       </div>
@@ -750,7 +750,7 @@
       <div id="login-box" class="hidden">
         <h2>Entrar</h2>
         <form id="login-form" class="grid" style="grid-template-columns:1fr;margin-top:10px">
-          <label class="field">Senha <input type="password" name="password" autocomplete="current-password" required autofocus></label>
+          <label class="field">Senha <input type="password" maxlength="200" name="password" autocomplete="current-password" required autofocus></label>
           <label class="field hidden" id="login-codigo">Código do app autenticador <input type="text" name="codigo" inputmode="text" autocomplete="one-time-code" maxlength="12" placeholder="6 dígitos ou código de recuperação"></label>
           <button class="btn primary" type="submit">Entrar</button>
         </form>
@@ -892,7 +892,7 @@
               <h3>API oficial (recomendado)</h3>
               <p class="hint">O ML bloqueia a leitura do site por robôs. Crie um aplicativo em <a href="https://developers.mercadolivre.com.br/devcenter" target="_blank" rel="noopener">developers.mercadolivre.com.br</a> e informe as credenciais para buscar pela API oficial.</p>
               <label class="field">App ID (client_id) <input type="text" name="ml_client_id"></label>
-              <label class="field" style="margin-top:8px">Chave secreta (client_secret) <input type="password" name="ml_client_secret" autocomplete="off" data-secret></label>
+              <label class="field" style="margin-top:8px">Chave secreta (client_secret) <input type="password" maxlength="4000" name="ml_client_secret" autocomplete="off" data-secret></label>
             </div>
             <div class="store-card">
               <h4>Amazon</h4>
@@ -903,7 +903,7 @@
               <h4>Shopee</h4>
               <p class="hint">Programa: <a href="https://affiliate.shopee.com.br" target="_blank" rel="noopener">affiliate.shopee.com.br</a> → Open API. Sem estas credenciais a Shopee não é minerada (ela bloqueia robôs). Os links gerados pela API já contêm sua comissão.</p>
               <label class="field">App ID <input type="text" name="shopee_app_id"></label>
-              <label class="field" style="margin-top:8px">Senha da API (secret) <input type="password" name="shopee_app_secret" autocomplete="off" data-secret></label>
+              <label class="field" style="margin-top:8px">Senha da API (secret) <input type="password" maxlength="4000" name="shopee_app_secret" autocomplete="off" data-secret></label>
               <label class="field" style="margin-top:8px">ID de afiliado <input type="text" name="shopee_afiliado_id" inputmode="numeric" placeholder="18300000000"></label>
               <p class="hint" style="margin-top:6px">Sem a Open API, as ofertas da Shopee cadastradas manualmente saem com este ID no link. A mineração automática só funciona com App ID + Senha.</p>
             </div>
@@ -911,7 +911,7 @@
               <h4>AliExpress</h4>
               <p class="hint">Programa: <a href="https://portals.aliexpress.com" target="_blank" rel="noopener">portals.aliexpress.com</a> → Open Platform. Com as credenciais, a mineração usa a API oficial e gera links com comissão; sem elas, lê a busca pública (links sem comissão).</p>
               <label class="field">App Key <input type="text" name="aliexpress_app_key"></label>
-              <label class="field" style="margin-top:8px">App Secret <input type="password" name="aliexpress_app_secret" autocomplete="off" data-secret></label>
+              <label class="field" style="margin-top:8px">App Secret <input type="password" maxlength="4000" name="aliexpress_app_secret" autocomplete="off" data-secret></label>
               <label class="field" style="margin-top:8px">Tracking ID <input type="text" name="aliexpress_tracking_id"></label>
             </div>
             <div class="store-card">
@@ -938,7 +938,7 @@
                 <li>Cole o App Key e o App Secret, salve e clique em <b>Conectar conta de criador</b>.</li>
               </ol>
               <label class="field">App Key <input type="text" name="tiktok_app_key" autocomplete="off"></label>
-              <label class="field" style="margin-top:8px">App Secret <input type="password" name="tiktok_app_secret" autocomplete="off" data-secret></label>
+              <label class="field" style="margin-top:8px">App Secret <input type="password" maxlength="4000" name="tiktok_app_secret" autocomplete="off" data-secret></label>
               <p class="hint" id="tiktok-estado" style="margin-top:8px">Verificando a conexão…</p>
               <a class="btn small" id="tiktok-conectar" href="/api/admin/tiktok/conectar" target="_top">Conectar conta de criador</a>
             </div>
@@ -1218,7 +1218,7 @@
           </ol>
           <div class="grid">
             <label class="field">ID do cliente <input type="text" name="google_client_id" placeholder="xxxx.apps.googleusercontent.com"></label>
-            <label class="field">Chave secreta do cliente <input type="password" name="google_client_secret" autocomplete="off" data-secret></label>
+            <label class="field">Chave secreta do cliente <input type="password" maxlength="4000" name="google_client_secret" autocomplete="off" data-secret></label>
             <label class="field">Endereço público do site <input type="url" name="site_url" placeholder="Vazio = usa o endereço atual (ex.: https://ofertou.com.br)"></label>
           </div>
           <p class="hint">Quando o site for para a VPS com domínio, preencha o endereço público e cadastre também o novo endereço de retorno no Google.</p>
@@ -1284,7 +1284,8 @@
             <div class="store-card">
               <h4>Mercado Pago <span class="hint" style="margin:0;font-weight:500">· confirmação automática</span></h4>
               <p class="hint" style="margin-top:4px">Em <a href="https://www.mercadopago.com.br/developers/panel/app" target="_blank" rel="noopener">mercadopago.com.br/developers</a> → Suas integrações → crie uma aplicação → <b>Credenciais de produção</b> → copie o <b>Access Token</b>.</p>
-              <label class="field">Access Token <input type="password" name="mp_access_token" autocomplete="off" data-secret></label>
+              <label class="field">Access Token <input type="password" maxlength="4000" name="mp_access_token" autocomplete="off" data-secret></label>
+              <label class="field" style="margin-top:8px">Assinatura secreta dos webhooks <small style="font-weight:400">(opcional, recomendado: Mercado Pago → Suas integrações → Webhooks → "Assinatura secreta". Com ela, o site recusa avisos de pagamento falsificados)</small> <input type="password" name="mp_webhook_secret" autocomplete="off" maxlength="200" data-secret></label>
               <label class="field" style="margin-top:8px">Public Key <small style="font-weight:400">(APP_USR-…; mesma tela das credenciais — usada nos cartões salvos dos clientes, para pagar os planos)</small> <input type="text" name="mp_public_key" autocomplete="off" placeholder="APP_USR-..."></label>
               <label class="field" style="margin-top:8px">Pix com QR code <select name="pag_mp_pix"><option value="1">Ativo</option><option value="0">Desligado</option></select></label>
               <label class="field" style="margin-top:8px">Cartão de crédito / débito <select name="pag_mp_cartao"><option value="1">Ativo</option><option value="0">Desligado</option></select></label>
@@ -1342,8 +1343,8 @@
             <label class="field">Vender planos no app <select name="app_ativo"><option value="0">Desligado</option><option value="1">Ligado</option></select></label>
             <label class="field">Chave pública Android (goog_…) <input type="text" name="rc_chave_android" autocomplete="off"></label>
             <label class="field">Chave pública iPhone (appl_…) <input type="text" name="rc_chave_ios" autocomplete="off"></label>
-            <label class="field">Chave secreta da API (sk_…) <input type="password" name="rc_chave_secreta" autocomplete="off" data-secret></label>
-            <label class="field">Autorização do webhook <input type="password" name="rc_webhook_auth" autocomplete="off" data-secret placeholder="Um texto longo e aleatório"></label>
+            <label class="field">Chave secreta da API (sk_…) <input type="password" maxlength="4000" name="rc_chave_secreta" autocomplete="off" data-secret></label>
+            <label class="field">Autorização do webhook <input type="password" maxlength="4000" name="rc_webhook_auth" autocomplete="off" data-secret placeholder="Um texto longo e aleatório"></label>
           </div>
           <p class="hint" style="margin-top:12px">O ID do produto de assinatura de cada plano fica em <b>Planos à venda → Editar → ID do produto no app</b> (crie com o mesmo ID no Play Console e no App Store Connect). No RevenueCat, use como entitlement o <b>código do plano</b> mostrado em cada cartão.</p>
           <p class="hint">Endereço do webhook para colar no RevenueCat (Integrations → Webhooks): <code id="rc-webhook-url">https://SEU-DOMINIO/api/app/webhook/revenuecat</code>, com o mesmo texto de <b>Autorização do webhook</b> no campo "Authorization header value".</p>
@@ -1359,7 +1360,7 @@
             <label class="field">Servidor SMTP <input type="text" name="smtp_host" placeholder="smtp.gmail.com"></label>
             <label class="field">Porta <input type="number" name="smtp_port" placeholder="587"></label>
             <label class="field">Usuário <input type="text" name="smtp_user" autocomplete="off"></label>
-            <label class="field">Senha <input type="password" name="smtp_pass" autocomplete="off" data-secret></label>
+            <label class="field">Senha <input type="password" maxlength="4000" name="smtp_pass" autocomplete="off" data-secret></label>
             <label class="field">Remetente (opcional) <input type="text" name="smtp_from" placeholder="Ofertou! &lt;seu@email.com&gt;"></label>
           </div>
           <div class="actions" style="justify-content:flex-start">
@@ -1398,7 +1399,7 @@
             <p style="margin:8px 0">Na Awin, abra <b>Ferramentas → API</b> (ou <i>Toolbox → API Credentials</i>), gere a chave e copie também o seu <b>ID de publisher</b> (o número da sua conta).</p>
             <div class="grid">
               <label class="field">ID de publisher <input name="ganhos_awin_publisher" inputmode="numeric"></label>
-              <label class="field">Chave da API da Awin <input type="password" name="ganhos_awin_token" autocomplete="off" data-secret></label>
+              <label class="field">Chave da API da Awin <input type="password" maxlength="4000" name="ganhos_awin_token" autocomplete="off" data-secret></label>
             </div>
             <div class="actions" style="justify-content:flex-start"><button class="btn primary" type="submit">Salvar Awin</button></div>
           </details>
@@ -1479,7 +1480,7 @@
           <div class="grid">
             <label class="field">Taxa de uso do site (%) <input type="text" name="taxa_site_pct" inputmode="decimal" placeholder="1"></label>
             <label class="field">Client ID (aplicação do Mercado Pago) <input type="text" name="mp_mkt_client_id" autocomplete="off" inputmode="numeric"></label>
-            <label class="field">Client Secret <input type="password" name="mp_mkt_client_secret" autocomplete="off" data-secret></label>
+            <label class="field">Client Secret <input type="password" maxlength="4000" name="mp_mkt_client_secret" autocomplete="off" data-secret></label>
           </div>
           <p class="hint" id="taxa-situacao"></p>
           <div class="actions"><button class="btn primary" type="submit">Salvar</button></div>
@@ -1884,7 +1885,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
             <li>Canal público: informe <code>@nomedocanal</code>. Grupo ou canal privado: o ID numérico (começa com <code>-100</code>).</li>
           </ol>
           <div class="grid">
-            <label class="field">Token do bot <input type="password" name="telegram_bot_token" autocomplete="off" data-secret></label>
+            <label class="field">Token do bot <input type="password" maxlength="4000" name="telegram_bot_token" autocomplete="off" data-secret></label>
             <label class="field">Canal ou grupo <input type="text" name="telegram_chat_id" placeholder="@meucanal ou -100123..."></label>
           </div>
           <div class="actions"><button class="btn primary" type="submit">Salvar Telegram</button></div>
@@ -1902,7 +1903,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
           </ol>
           <div class="grid">
             <label class="field">ID da página do Facebook <input type="text" name="facebook_page_id"></label>
-            <label class="field">Token de acesso da página <input type="password" name="facebook_page_token" autocomplete="off" data-secret></label>
+            <label class="field">Token de acesso da página <input type="password" maxlength="4000" name="facebook_page_token" autocomplete="off" data-secret></label>
             <label class="field">ID da conta do Instagram <input type="text" name="instagram_business_id" placeholder="1784..."></label>
           </div>
           <p class="hint">O Instagram só publica com foto, e a foto precisa estar num endereço público (as fotos das lojas já estão). Links no texto do Instagram não são clicáveis.</p>
@@ -1920,9 +1921,9 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
           </ol>
           <div class="grid">
             <label class="field">API Key <input type="text" name="x_api_key" autocomplete="off"></label>
-            <label class="field">API Key Secret <input type="password" name="x_api_secret" autocomplete="off" data-secret></label>
-            <label class="field">Access Token <input type="password" name="x_access_token" autocomplete="off" data-secret></label>
-            <label class="field">Access Token Secret <input type="password" name="x_access_secret" autocomplete="off" data-secret></label>
+            <label class="field">API Key Secret <input type="password" maxlength="4000" name="x_api_secret" autocomplete="off" data-secret></label>
+            <label class="field">Access Token <input type="password" maxlength="4000" name="x_access_token" autocomplete="off" data-secret></label>
+            <label class="field">Access Token Secret <input type="password" maxlength="4000" name="x_access_secret" autocomplete="off" data-secret></label>
           </div>
           <p class="hint">No X o texto é resumido automaticamente (nome, preço e link) para caber em 280 caracteres.</p>
           <div class="actions"><button class="btn primary" type="submit">Salvar X</button></div>
@@ -2140,7 +2141,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <h2>Login em duas etapas</h2>
         <p class="hint" id="f2-status">—</p>
         <form id="f2-form" class="grid" style="grid-template-columns:1fr;margin-top:8px">
-          <label class="field">Sua senha <input type="password" name="senha" autocomplete="current-password" required></label>
+          <label class="field">Sua senha <input type="password" maxlength="200" name="senha" autocomplete="current-password" required></label>
           <label class="field hidden" id="f2-codigo-campo">Código do app (ou de recuperação) <input type="text" name="codigo" autocomplete="one-time-code" maxlength="12"></label>
           <button class="btn primary" type="submit" id="f2-botao">Ativar</button>
         </form>
@@ -2162,9 +2163,9 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
       <div class="panel" style="max-width:480px">
         <h2>Trocar senha</h2>
         <form id="pass-form" class="grid" style="grid-template-columns:1fr;margin-top:10px">
-          <label class="field">Senha atual <input type="password" name="current" autocomplete="current-password" required></label>
-          <label class="field">Nova senha <input type="password" name="next" autocomplete="new-password" required></label>
-          <label class="field">Repita a nova senha <input type="password" name="confirm" autocomplete="new-password" required></label>
+          <label class="field">Senha atual <input type="password" maxlength="200" name="current" autocomplete="current-password" required></label>
+          <label class="field">Nova senha <input type="password" maxlength="200" name="next" autocomplete="new-password" required></label>
+          <label class="field">Repita a nova senha <input type="password" maxlength="200" name="confirm" autocomplete="new-password" required></label>
           <button class="btn primary" type="submit">Salvar nova senha</button>
         </form>
       </div>
@@ -2292,7 +2293,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
 </dialog>
 
 <script src="/js/menu-celular.js?v=20261335"></script>
-<script src="/js/admin.js?v=20261340"></script>
+<script src="/js/admin.js?v=20261341"></script>
 <script src="/js/wa-temas.js?v=20261335"></script>
 <script src="/js/envio-resultados.js?v=20261335"></script>
 <script src="/js/wa-proprio.js?v=20261335"></script>

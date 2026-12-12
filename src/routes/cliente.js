@@ -14,9 +14,13 @@ const sendError = (res, err) => res.status(err.status || 400).json({ error: err.
 router.post('/api/cliente/entrar', (req, res) => {
   const wait = loginLimiter.hit(req.ip);
   if (wait) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${wait} min.` });
+  const conta = `cliente:${require('../ratelimit').chaveConta(req.body?.email)}`;
+  const travada = require('../ratelimit').porConta.hit(conta);
+  if (travada) return res.status(429).json({ error: `Muitas tentativas nesta conta. Tente de novo em ${travada} min.` });
   try {
     const c = clientes.login(req.body?.email, req.body?.senha);
     loginLimiter.reset(req.ip);
+    require('../ratelimit').porConta.reset(conta);
     clientes.criarSessao(req, res, c);
     res.json({ ok: true, cliente: clientes.publico(c) });
   } catch (err) { sendError(res, err); }
@@ -59,6 +63,8 @@ router.put('/api/cliente/config', (req, res) => {
 router.post('/api/cliente/senha', (req, res) => {
   const { atual, nova } = req.body || {};
   const c = clientes.getById(req.cliente.id);
+  const espera = require('../ratelimit').senhaAtual.hit(`c:${c.id}`);
+  if (espera) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${espera} min.` });
   if (!auth.verifyPassword(String(atual || ''), c.senha_hash)) return res.status(401).json({ error: 'Senha atual incorreta.' });
   try { clientes.editar(c.id, { senha: nova }); clientes.criarSessao(req, res, c); res.json({ ok: true }); } catch (err) { sendError(res, err); }
 });

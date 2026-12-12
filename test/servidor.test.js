@@ -68,8 +68,20 @@ test('busca confirmada e listas de mais pesquisados', async () => {
 test('visitante: sessão sem erro e áreas fechadas', async () => {
   assert.deepEqual(await (await pede('/api/sessao')).json(), { logado: false });
   for (const p of ['/api/admin/backups', '/api/admin/2fa', '/api/admin/offers/suspeitas', '/api/admin/dashboard']) {
-    assert.equal((await pede(p)).status, 401, p);
+    const r = await pede(p);
+    assert.equal(r.status, 404, `${p}: painel escondido, responde como endereço inexistente`);
+    assert.deepEqual(await r.json(), { error: 'Rota não encontrada.' });
   }
+  // O painel não aparece para quem não entrou como administrador
+  const painel = await pede('/admin');
+  assert.equal(painel.status, 404);
+  assert.match(await painel.text(), /Página não encontrada/);
+  assert.equal((await pede('/admin.html')).status, 404);
+  assert.equal((await pede('/js/admin.js?v=1')).status, 404, 'nem o código do painel');
+  assert.equal((await pede('/api/admin/session')).status, 404);
+  assert.equal((await json('/api/admin/login', { password: 'Errada#123' })).status, 404, 'senha errada não revela o painel');
+  const robots = await (await pede('/robots.txt')).text();
+  assert.ok(!/admin|\/api\//.test(robots), 'o robots.txt não aponta o painel');
 });
 
 test('login em duas etapas nas duas portas de entrada', async () => {
@@ -129,10 +141,16 @@ test('login em duas etapas nas duas portas de entrada', async () => {
 });
 
 test('API própria de WhatsApp: sem login ou sem a chave, nada abre', async () => {
-  for (const p of ['/api/admin/wa/status', '/api/admin/wa/conversas', '/api/admin/wa/chave', '/api/admin/wa/grupos', '/api/admin/wa/foto/1@g.us', '/api/cliente/wa/status', '/api/cliente/wa/conversas', '/api/wa/status', '/api/wa/mensagens', '/api/wa/grupos', '/api/wa/ofertas', '/api/wa/fila', '/api/wa/resultados']) {
+  for (const p of ['/api/admin/wa/status', '/api/admin/wa/conversas', '/api/admin/wa/chave', '/api/admin/wa/grupos', '/api/admin/wa/foto/1@g.us']) {
+    assert.equal((await pede(p)).status, 404, p); // painel escondido
+  }
+  for (const p of ['/api/cliente/wa/status', '/api/cliente/wa/conversas', '/api/wa/status', '/api/wa/mensagens', '/api/wa/grupos', '/api/wa/ofertas', '/api/wa/fila', '/api/wa/resultados']) {
     assert.equal((await pede(p)).status, 401, p);
   }
-  for (const p of ['/api/admin/wa/conectar', '/api/admin/wa/desconectar', '/api/admin/wa/enviar', '/api/cliente/wa/conectar', '/api/wa/enviar', '/api/wa/postar', '/api/wa/fila', '/api/admin/wa/chave']) {
+  for (const p of ['/api/admin/wa/conectar', '/api/admin/wa/desconectar', '/api/admin/wa/enviar', '/api/admin/wa/chave']) {
+    assert.equal((await json(p, { para: '120363000000000001@g.us', texto: 'x' })).status, 404, p);
+  }
+  for (const p of ['/api/cliente/wa/conectar', '/api/wa/enviar', '/api/wa/postar', '/api/wa/fila']) {
     assert.equal((await json(p, { para: '120363000000000001@g.us', texto: 'x' })).status, 401, p);
   }
   assert.equal((await pede('/api/wa/status', { headers: { Authorization: 'Bearer chave-errada' } })).status, 401);

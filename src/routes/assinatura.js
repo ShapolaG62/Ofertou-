@@ -99,7 +99,14 @@ router.get('/api/assinatura/:token', async (req, res) => {
 });
 
 // Aviso do Mercado Pago: responde rápido e confere o pagamento na API em seguida.
+// Avisos de pagamento: no máximo 60 por minuto por IP; com a assinatura secreta configurada, aviso falso é recusado
+const webhookLimite = require('../ratelimit').createLimiter(60, 1);
 router.post('/api/pagamentos/webhook', (req, res) => {
+  if (webhookLimite.hit(req.ip)) return res.sendStatus(429);
+  if (!pagamentos.assinaturaConfere(req.headers, req.query || {}, req.body || {})) {
+    console.log(`[PAGAMENTO] aviso com assinatura inválida recusado (IP ${req.ip})`);
+    return res.sendStatus(401);
+  }
   res.sendStatus(200);
   pagamentos.webhook(req.body || {}, req.query || {}).catch(err => console.error('[PAGAMENTO] webhook:', err.message));
 });

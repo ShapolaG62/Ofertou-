@@ -97,37 +97,24 @@ router.post('/api/conta/cadastro-rapido', (req, res) => {
   } catch (err) { sendError(res, err); }
 });
 
-router.post('/api/conta/entrar', (req, res) => {
+router.post('/api/conta/entrar', async (req, res) => {
   const wait = loginLimiter.hit(req.ip);
   if (wait) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${wait} min.` });
   // Usuário "admin": entra com a senha do painel (a mesma já configurada) e recebe a sessão de administrador.
   if (String(req.body?.email || '').trim().toLowerCase() === 'admin') {
-    const locked = auth.checkRateLimit(req.ip);
-    if (locked) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${locked} min.` });
-    const stored = settings.get('admin_password_hash');
-    if (!stored) {
-      return res.status(400).json({ error: 'A senha do administrador ainda não foi criada. Abra /admin no computador do servidor para criá-la.' });
-    }
-    if (!auth.verifyPassword(String(req.body?.senha || ''), stored)) {
-      auth.registerFailure(req.ip);
-      return res.status(401).json({ error: 'Usuário ou senha incorretos.' });
-    }
-    const dois = require('../admin2fa');
-    if (dois.ativo()) {
-      if (!req.body?.codigo) return res.status(401).json({ error: 'Digite o código do app autenticador.', precisa_codigo: true });
-      if (!dois.conferir(req.body.codigo)) {
-        auth.registerFailure(req.ip);
-        return res.status(401).json({ error: 'Código incorreto.', precisa_codigo: true });
-      }
-    }
-    auth.clearFailures(req.ip);
+    const r = await auth.entrarAdmin(req, req.body?.senha, req.body?.codigo);
+    if (!r.ok) return res.status(r.status).json(r.body);
     loginLimiter.reset(req.ip);
     auth.createSession(req, res);
     return res.json({ ok: true, admin: true });
   }
+  const conta = `u:${require('../ratelimit').chaveConta(req.body?.email)}`;
+  const travada = require('../ratelimit').porConta.hit(conta);
+  if (travada) return res.status(429).json({ error: `Muitas tentativas nesta conta. Tente de novo em ${travada} min.` });
   try {
     const u = users.login(req.body?.email, req.body?.senha);
     loginLimiter.reset(req.ip);
+    require('../ratelimit').porConta.reset(conta);
     users.createSession(req, res, u.id);
     res.json({ ok: true });
   } catch (err) { sendError(res, err); }
@@ -192,6 +179,8 @@ router.post('/api/conta/aceite-parceiro', (req, res) => {
 });
 
 router.post('/api/conta/senha', (req, res) => {
+  const espera = require('../ratelimit').senhaAtual.hit(`u:${req.user.id}`);
+  if (espera) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${espera} min.` });
   try {
     users.changePassword(req.user, req.body?.atual, req.body?.nova);
     users.createSession(req, res, req.user.id);

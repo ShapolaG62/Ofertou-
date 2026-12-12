@@ -108,7 +108,8 @@ function motivoBloqueio(c) {
 
 function login(email, senha) {
   const c = db.get('SELECT * FROM clientes WHERE email = ?', String(email || '').trim().toLowerCase());
-  if (!c || !auth.verifyPassword(String(senha || ''), c.senha_hash)) throw fail('E-mail ou senha incorretos.', 401);
+  if (!c) { auth.gastarTempo(senha); throw fail('E-mail ou senha incorretos.', 401); }
+  if (!auth.verifyPassword(String(senha || ''), c.senha_hash)) throw fail('E-mail ou senha incorretos.', 401);
   if (c.status !== 'bloqueado' && vencido(c)) {
     const data = new Date(msSql(c.validade)).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
     throw Object.assign(fail(`Seu plano Afiliado Pro venceu em ${data}. Reative o plano para voltar a usar o painel.`, 402),
@@ -225,11 +226,17 @@ function exigir(req, res, next) {
 
 // ── Configurações do cliente ─────────────────────────────────────────────────
 // Objeto no mesmo formato das configurações do site, mas só com dados do cliente (e o endereço público do site).
+// Chaves dos clientes cifradas no banco (src/cofre.js); as salvas antes passam a ficar cifradas
+const cofre = require('./cofre');
+for (const r of db.all(`SELECT cliente_id, key, value FROM cliente_config WHERE key IN (${SECRET_KEYS.map(() => '?').join(',')}) AND value <> ''`, ...SECRET_KEYS)) {
+  if (!cofre.cifrado(r.value)) db.run('UPDATE cliente_config SET value = ? WHERE cliente_id = ? AND key = ?', cofre.cifrar(r.value), r.cliente_id, r.key);
+}
+
 function config(id) {
   // Padrões do site (chaves e links de afiliado são vazios por padrão — nunca os valores salvos pelo admin).
   const out = {};
   for (const k of CLIENT_KEYS) out[k] = k in CLIENT_DEFAULTS ? CLIENT_DEFAULTS[k] : settings.DEFAULTS[k] ?? '';
-  for (const r of db.all('SELECT key, value FROM cliente_config WHERE cliente_id = ?', id)) if (CLIENT_KEYS.includes(r.key)) out[r.key] = r.value;
+  for (const r of db.all('SELECT key, value FROM cliente_config WHERE cliente_id = ?', id)) if (CLIENT_KEYS.includes(r.key)) out[r.key] = SECRET_KEYS.includes(r.key) ? cofre.abrir(r.value) : r.value;
   out.site_url = settings.get('site_url') || '';
   out.cliente_id = id;
   return out;
@@ -258,7 +265,7 @@ function salvarConfig(id, body) {
       if (db.get(`SELECT 1 FROM cliente_config WHERE key = 'grupo_slug' AND value = ? AND cliente_id <> ?`, v, id)) throw fail('Esse endereço da página já está em uso. Escolha outro.');
     }
     db.run(`INSERT INTO cliente_config (cliente_id, key, value) VALUES (?, ?, ?)
-            ON CONFLICT(cliente_id, key) DO UPDATE SET value = excluded.value`, id, k, v == null ? '' : String(v));
+            ON CONFLICT(cliente_id, key) DO UPDATE SET value = excluded.value`, id, k, SECRET_KEYS.includes(k) ? cofre.cifrar(v == null ? '' : String(v)) : (v == null ? '' : String(v)));
     changed.push(k);
   }
   // Mudou o programa de afiliados da AliExpress/Shopee: descarta os links já gerados.

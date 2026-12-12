@@ -111,6 +111,7 @@ const DEFAULTS = {
   //  • Mercado Pago: Pix com QR code e cartão pelo checkout, confirmação automática.
   //  • Pix pela chave, transferência bancária e link de pagamento: o admin confirma cada pedido.
   mp_access_token: '',
+  mp_webhook_secret: '', // "Assinatura secreta" dos webhooks (Mercado Pago → Suas integrações → Webhooks)
   mp_public_key: '',            // Public Key do Mercado Pago (formulário de cartão dentro do site; não é secreta)
   pag_mp_pix: '1',
   pag_mp_cartao: '1',
@@ -226,7 +227,7 @@ const PUBLIC_KEYS = ['whatsapp_link', 'telegram_link', 'instagram_user', 'adsens
 // os valores podem seguir salvos no banco.
 const SECRET_KEYS = ['ml_client_secret', 'shopee_app_secret', 'tiktok_app_secret', 'tiktok_access_token', 'tiktok_refresh_token', 'aliexpress_app_secret', 'google_client_secret',
   'telegram_bot_token', 'facebook_page_token', 'x_api_secret', 'x_access_token', 'x_access_secret',
-  'zapi_token', 'zapi_client_token', 'evolution_api_key', 'zapi2_token', 'ganhos_awin_token', 'mp_access_token', 'mp_mkt_client_secret', 'smtp_pass', 'rc_chave_secreta', 'rc_webhook_auth'];
+  'zapi_token', 'zapi_client_token', 'evolution_api_key', 'zapi2_token', 'ganhos_awin_token', 'mp_access_token', 'mp_webhook_secret', 'mp_mkt_client_secret', 'smtp_pass', 'rc_chave_secreta', 'rc_webhook_auth'];
 
 // Chaves internas que o painel não pode alterar pela tela de configurações.
 const INTERNAL_KEYS = ['mineracao_palavras_proibidas', 'ml_coleta_ofertas_em', 'ml_coleta_cupons_em', 'admin_password_hash', 'mining_cursor', 'agenda_ultimas', 'agenda_cupons_pos', 'agenda_cupons_ultima', 'ganhos_ml_estimado', 'ml_varredura', 'extensao_leitor_chave',
@@ -250,22 +251,33 @@ for (const [marca, termos] of TERMOS_NOVOS) {
   db.run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', marca, '1');
 }
 
+// Chaves, tokens e senhas ficam cifrados no banco (src/cofre.js); quem lê pelo get/getAll recebe o valor aberto.
+const cofre = require('./cofre');
+const CIFRADAS = new Set([...SECRET_KEYS, 'admin_2fa_secret', 'admin_2fa_pendente', 'admin_2fa_codigos', 'extensao_leitor_chave']);
+const abrir = (key, value) => (CIFRADAS.has(key) ? cofre.abrir(value) : value);
+
 function getAll() {
   const map = {};
-  for (const row of db.all('SELECT key, value FROM settings')) map[row.key] = row.value;
+  for (const row of db.all('SELECT key, value FROM settings')) map[row.key] = abrir(row.key, row.value);
   return map;
 }
 
 function get(key) {
   const row = db.get('SELECT value FROM settings WHERE key = ?', key);
-  return row ? row.value : DEFAULTS[key];
+  return row ? abrir(key, row.value) : DEFAULTS[key];
 }
 
 function set(key, value) {
+  const texto = value == null ? '' : String(value);
   db.run(
     'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-    key, value == null ? '' : String(value)
+    key, CIFRADAS.has(key) ? cofre.cifrar(texto) : texto
   );
+}
+
+// Chaves salvas antes do cofre: passam a ficar cifradas
+for (const row of db.all('SELECT key, value FROM settings')) {
+  if (CIFRADAS.has(row.key) && row.value && !cofre.cifrado(row.value)) set(row.key, row.value);
 }
 
 // Identificação de quem mantém o site, como pode sair em público (site, rodapé, e-mails).

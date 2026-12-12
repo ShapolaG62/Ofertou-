@@ -533,6 +533,23 @@ function publico(pedido) {
 
 const porToken = token => db.get('SELECT * FROM pagamentos WHERE token = ?', String(token || ''));
 
+// Assinatura do aviso (cabeçalho x-signature: "ts=...,v1=..."), conferida com a "Assinatura secreta" do painel.
+// Sem a assinatura secreta configurada, o aviso é aceito: ele só serve de gatilho, e o pagamento é sempre conferido
+// na API do Mercado Pago (um aviso falso não aprova nada). Com ela, avisos falsificados nem chegam a consultar a API.
+function assinaturaConfere(headers = {}, query = {}, body = {}) {
+  const segredo = String(settings.get('mp_webhook_secret') || '').trim();
+  if (!segredo) return true;
+  const partes = Object.fromEntries(String(headers['x-signature'] || '').split(',').map(p => p.split('=').map(x => x.trim())).filter(p => p.length === 2));
+  if (!partes.ts || !/^[a-f0-9]{64}$/i.test(partes.v1 || '')) return false;
+  if (Math.abs(Date.now() - Number(partes.ts) * (String(partes.ts).length <= 10 ? 1000 : 1)) > 15 * 60000) return false; // aviso velho (reenvio)
+  let id = String(query['data.id'] ?? body?.data?.id ?? '');
+  if (/^[a-z0-9]+$/i.test(id)) id = id.toLowerCase();
+  const pedido = headers['x-request-id'] ? `request-id:${headers['x-request-id']};` : '';
+  const manifesto = `${id ? `id:${id};` : ''}${pedido}ts:${partes.ts};`;
+  const esperado = crypto.createHmac('sha256', segredo).update(manifesto).digest();
+  return crypto.timingSafeEqual(esperado, Buffer.from(partes.v1, 'hex'));
+}
+
 // Aviso do Mercado Pago (webhook): só usamos o id para consultar o pagamento na API.
 async function webhook(body, query) {
   const id = body?.data?.id || query['data.id'] || (query.topic === 'payment' ? query.id : null);
@@ -589,6 +606,6 @@ async function reenviarEmail(id) {
 
 
 module.exports = {
-  metodosDisponiveis, criarPedido, verificar, aprovar, entregarLogin, publico, porToken, webhook,
+  metodosDisponiveis, criarPedido, verificar, aprovar, entregarLogin, publico, porToken, webhook, assinaturaConfere,
   listar, confirmarManual, cancelar, reenviarEmail, enviarConfirmacao, mp,
 };

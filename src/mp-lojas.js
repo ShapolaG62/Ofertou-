@@ -31,6 +31,16 @@ function configurado() {
   const c = credenciais();
   return Boolean(c.id && c.secret && /^https:\/\//i.test(siteUrl()));
 }
+// Tokens das lojas cifrados no banco (src/cofre.js); os salvos antes passam a ficar cifrados
+const cofre = require('./cofre');
+try {
+  for (const l of db.all('SELECT id, mp_access_token, mp_refresh_token FROM lojas WHERE mp_access_token IS NOT NULL OR mp_refresh_token IS NOT NULL')) {
+    if ((l.mp_access_token && !cofre.cifrado(l.mp_access_token)) || (l.mp_refresh_token && !cofre.cifrado(l.mp_refresh_token))) {
+      db.run('UPDATE lojas SET mp_access_token = ?, mp_refresh_token = ? WHERE id = ?', l.mp_access_token ? cofre.cifrar(l.mp_access_token) : null,
+        l.mp_refresh_token ? cofre.cifrar(l.mp_refresh_token) : null, l.id);
+    }
+  }
+} catch { /* tabela das lojas ainda sem as colunas do Mercado Pago */ }
 const conectada = l => Boolean(l && l.mp_access_token && l.mp_user_id);
 
 // ── Conectar ────────────────────────────────────────────────────────────────
@@ -61,7 +71,7 @@ function gravarTokens(lojaId, t) {
   const expira = new Date(Date.now() + (Number(t.expires_in) || 15552000) * 1000);
   db.run(`UPDATE lojas SET mp_access_token = ?, mp_refresh_token = ?, mp_user_id = ?, mp_public_key = ?, mp_live = ?, mp_expira = ?, mp_erro = NULL,
           mp_conectado_em = COALESCE(mp_conectado_em, datetime('now')) WHERE id = ?`,
-  t.access_token, t.refresh_token || null, String(t.user_id || ''), t.public_key || null, t.live_mode === false ? 0 : 1, sqlDe(expira), lojaId);
+  cofre.cifrar(t.access_token), t.refresh_token ? cofre.cifrar(t.refresh_token) : null, String(t.user_id || ''), t.public_key || null, t.live_mode === false ? 0 : 1, sqlDe(expira), lojaId);
 }
 
 // Volta do Mercado Pago com o código de autorização
@@ -94,7 +104,7 @@ function desconectar(user) {
 async function renovar(loja) {
   if (!loja.mp_refresh_token) throw fail('A conexão com o Mercado Pago da loja venceu. A loja precisa conectar de novo.', 503);
   try {
-    gravarTokens(loja.id, await oauthToken({ grant_type: 'refresh_token', refresh_token: loja.mp_refresh_token }));
+    gravarTokens(loja.id, await oauthToken({ grant_type: 'refresh_token', refresh_token: cofre.abrir(loja.mp_refresh_token) }));
   } catch (err) {
     db.run('UPDATE lojas SET mp_erro = ? WHERE id = ?', String(err.message).slice(0, 200), loja.id);
     throw err;
@@ -109,7 +119,7 @@ async function tokenDaLoja(lojaOuId) {
   if (l.mp_expira && msDe(l.mp_expira) - Date.now() < RENOVAR_ANTES_MS) {
     try { l = await renovar(l); } catch (err) { if (msDe(l.mp_expira) <= Date.now()) throw err; /* ainda vale: usa o atual */ }
   }
-  return l.mp_access_token;
+  return cofre.abrir(l.mp_access_token);
 }
 
 // Todo dia: renova as conexões que vencem em menos de 30 dias

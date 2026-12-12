@@ -55,16 +55,8 @@ const CLOUDFLARE = [
 ];
 app.set('trust proxy', ['loopback', ...CLOUDFLARE]);
 
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN'); // só o próprio site pode exibir as páginas num quadro (o SAC dentro do painel)
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  // Só regras que não dependem da lista de scripts do site (anúncios do Google e Analytics continuam funcionando)
-  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)');
-  if (req.secure) res.setHeader('Strict-Transport-Security', 'max-age=15552000');
-  next();
-});
+// Cabeçalhos de segurança, bloqueio de robôs de invasão e limite de pedidos às APIs (src/protecao.js)
+app.use(require('./src/protecao').middleware);
 
 // Compressão (brotli/gzip) de páginas, CSS, JS e JSON. A lista de ofertas já sai comprimida pela própria rota.
 app.use(require('compression')({ threshold: 1024 }));
@@ -96,8 +88,12 @@ app.use(access.guard);
 // O painel só abre para quem entrou como "admin". Exceção: antes da senha existir, /admin mostra a criação de senha
 // (aceita apenas no próprio computador do servidor).
 app.use((req, res, next) => {
-  if (req.method === 'GET' && /^\/admin(\.html)?\/?$/.test(req.path) && auth.hasPassword() && !auth.isLoggedIn(req)) {
-    return res.redirect('/conta?voltar=/admin');
+  // Painel escondido: para quem não entrou como administrador, /admin (e o código do painel) é uma página que não
+  // existe, igual a qualquer endereço errado. O admin entra pela tela "Entrar" (usuário admin) e depois abre /admin.
+  if (req.method === 'GET' && (/^\/admin(\.html)?\/?$/.test(req.path) || req.path === '/js/admin.js') && auth.hasPassword() && !auth.isLoggedIn(req)) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.path === '/js/admin.js') return res.status(404).type('text/plain').send('Não encontrado');
+    return res.status(404).type('html').send(paginaNaoEncontrada());
   }
   // Tela de postagens: só o admin, os usuários que ele liberou e os clientes da ferramenta.
   if (req.method === 'GET' && /^\/postagens(\.html)?\/?$/.test(req.path) && !postagens.poster(req)) {
@@ -269,9 +265,11 @@ app.get('/api/sessao', (req, res) => {
 
 app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send([
+    // As áreas privadas não são listadas aqui (o robots.txt é público e viraria um mapa para invasores): elas mandam
+    // "noindex" no cabeçalho (src/protecao.js). Só os links de saída, que não devem ser visitados pelos buscadores.
     'User-agent: *',
     'Allow: /',
-    ...['/admin', '/central', '/api/', '/o/', '/p/', '/oferta/', '/grupo', '/g/', '/trabalho', '/moderacao', '/equipe', '/sac', '/mensagens', '/postagens', '/cliente', '/conta?'].map(p => `Disallow: ${p}`),
+    ...['/o/', '/p/', '/ir/', '/oferta/'].map(p => `Disallow: ${p}`),
     '',
     `Sitemap: ${baseUrl(req)}/sitemap.xml`,
     '',

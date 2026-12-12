@@ -182,7 +182,8 @@ function acharParaLogin(entrada) {
 function login(email, senha) {
   const u = acharParaLogin(email);
   if (u && !u.senha_hash) throw new Error('Esta conta foi criada com o Google. Use "Entrar com Google".');
-  if (!u || !verifyPassword(String(senha || ''), u.senha_hash)) throw new Error('E-mail/celular ou senha incorretos.');
+  if (!u) { require('./auth').gastarTempo(senha); throw new Error('E-mail/celular ou senha incorretos.'); }
+  if (!verifyPassword(String(senha || ''), u.senha_hash)) throw new Error('E-mail/celular ou senha incorretos.');
   const reason = blockedReason(u);
   if (reason) throw Object.assign(new Error(reason), { status: 403 });
   if (planoVencido(u)) throw erroPlanoVencido(u); // plano pago vencido: avisa e manda reativar

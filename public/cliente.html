@@ -51,7 +51,7 @@
     <p class="cli-sub">Entre com o e-mail e a senha que você recebeu.</p>
     <form id="login-form" class="cli-form" novalidate>
       <label class="field">E-mail <input name="email" type="email" autocomplete="username" required></label>
-      <label class="field">Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+      <label class="field">Senha <input name="senha" type="password" maxlength="200" autocomplete="current-password" required></label>
       <div class="form-msg err" id="login-msg" hidden></div>
       <button class="btn btn-primary btn-block" type="submit">Entrar</button>
     </form>
@@ -164,14 +164,14 @@
             <h2>AliExpress</h2>
             <p class="cli-hint">Em portals.aliexpress.com → Open Platform, crie um app e copie as três informações.</p>
             <label class="field">App Key <input name="aliexpress_app_key"></label>
-            <label class="field">App Secret <input name="aliexpress_app_secret" type="password" autocomplete="off" data-secret></label>
+            <label class="field">App Secret <input name="aliexpress_app_secret" type="password" maxlength="4000" autocomplete="off" data-secret></label>
             <label class="field">Tracking ID <input name="aliexpress_tracking_id"></label>
           </div>
           <div class="panel-card">
             <h2>Shopee</h2>
             <p class="cli-hint">Em affiliate.shopee.com.br → Open API (precisa ser liberada pela Shopee).</p>
             <label class="field">App ID <input name="shopee_app_id"></label>
-            <label class="field">Senha da API <input name="shopee_app_secret" type="password" autocomplete="off" data-secret></label>
+            <label class="field">Senha da API <input name="shopee_app_secret" type="password" maxlength="4000" autocomplete="off" data-secret></label>
             <label class="field">ID de afiliado (usado quando não há a API) <input name="shopee_afiliado_id" inputmode="numeric"></label>
           </div>
           <div class="panel-card">
@@ -391,7 +391,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <h2>Telegram</h2>
         <p class="cli-hint">Crie um bot no @BotFather, adicione-o como administrador do seu canal/grupo e informe o token e o canal (@nome ou ID que começa com -100).</p>
         <div class="cli-grid2">
-          <label class="field">Token do bot <input name="telegram_bot_token" type="password" autocomplete="off" data-secret></label>
+          <label class="field">Token do bot <input name="telegram_bot_token" type="password" maxlength="4000" autocomplete="off" data-secret></label>
           <label class="field">Canal ou grupo <input name="telegram_chat_id" placeholder="@meucanal"></label>
         </div>
         <div class="cli-actions"><button class="btn btn-primary" type="submit">Salvar Telegram</button></div>
@@ -402,7 +402,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <p class="cli-hint">Precisa de uma Página do Facebook (e conta profissional do Instagram ligada a ela) e de um token de página com permissão de publicar.</p>
         <div class="cli-grid2">
           <label class="field">ID da página <input name="facebook_page_id"></label>
-          <label class="field">Token da página <input name="facebook_page_token" type="password" autocomplete="off" data-secret></label>
+          <label class="field">Token da página <input name="facebook_page_token" type="password" maxlength="4000" autocomplete="off" data-secret></label>
           <label class="field">ID da conta do Instagram <input name="instagram_business_id"></label>
         </div>
         <div class="cli-actions"><button class="btn btn-primary" type="submit">Salvar Facebook e Instagram</button></div>
@@ -413,9 +413,9 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <p class="cli-hint">App em developer.x.com com permissão "Read and write"; copie as 4 chaves.</p>
         <div class="cli-grid2">
           <label class="field">API Key <input name="x_api_key"></label>
-          <label class="field">API Key Secret <input name="x_api_secret" type="password" autocomplete="off" data-secret></label>
-          <label class="field">Access Token <input name="x_access_token" type="password" autocomplete="off" data-secret></label>
-          <label class="field">Access Token Secret <input name="x_access_secret" type="password" autocomplete="off" data-secret></label>
+          <label class="field">API Key Secret <input name="x_api_secret" type="password" maxlength="4000" autocomplete="off" data-secret></label>
+          <label class="field">Access Token <input name="x_access_token" type="password" maxlength="4000" autocomplete="off" data-secret></label>
+          <label class="field">Access Token Secret <input name="x_access_secret" type="password" maxlength="4000" autocomplete="off" data-secret></label>
         </div>
         <div class="cli-actions"><button class="btn btn-primary" type="submit">Salvar X</button></div>
       </form>
@@ -622,8 +622,8 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <div class="panel-card"><h2>Meus planos</h2><div id="meus-planos" data-auto><p class="muted">Carregando…</p></div></div>
       <form class="panel-card cli-form" id="senha-form" style="max-width:460px">
         <h2>Trocar senha</h2>
-        <label class="field">Senha atual <input name="atual" type="password" autocomplete="current-password" required></label>
-        <label class="field">Nova senha <input name="nova" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="field">Senha atual <input name="atual" type="password" maxlength="200" autocomplete="current-password" required></label>
+        <label class="field">Nova senha <input name="nova" type="password" maxlength="200" autocomplete="new-password" minlength="8" required></label>
         <div class="cli-actions"><button class="btn btn-primary" type="submit">Salvar nova senha</button></div>
       </form>
     </div>

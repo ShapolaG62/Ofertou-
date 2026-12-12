@@ -75,7 +75,9 @@ router.post('/api/pedidos/:id/acao', exigirDono, async (req, res) => {
   try { res.json(await pedidos.acao(req.dono, req.params.id, String(req.body?.acao || ''), req.body?.motivo)); } catch (err) { sendError(res, err); }
 });
 // Aviso do Mercado Pago: só serve de gatilho — o pagamento é conferido pela API com o token da loja
+const avisoPedidoLimite = require('../ratelimit').createLimiter(60, 1);
 router.post('/api/pedidos/mp-webhook', async (req, res) => {
+  if (avisoPedidoLimite.hit(req.ip)) return res.sendStatus(429);
   res.sendStatus(200);
   const id = Number(req.query.pedido);
   if (id) pedidos.verificarMP(id, true).catch(err => console.error('[PEDIDOS] Mercado Pago:', err.message));

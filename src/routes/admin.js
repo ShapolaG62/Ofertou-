@@ -21,6 +21,9 @@ const router = express.Router();
 
 // ── Sessão ────────────────────────────────────────────────────────────────────
 router.get('/api/admin/session', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  // Painel escondido: com a senha já criada, só o administrador logado recebe resposta
+  if (auth.hasPassword() && !auth.isLoggedIn(req)) return res.status(404).json(auth.NAO_EXISTE);
   res.json({
     loggedIn: auth.isLoggedIn(req),
     needsSetup: !auth.hasPassword(),
@@ -30,7 +33,7 @@ router.get('/api/admin/session', (req, res) => {
 });
 
 router.post('/api/admin/setup', (req, res) => {
-  if (auth.hasPassword()) return res.status(409).json({ error: 'A senha já foi criada.' });
+  if (auth.hasPassword()) return res.status(404).json(auth.NAO_EXISTE);
   if (!auth.isLocalRequest(req)) {
     return res.status(403).json({ error: 'Crie a senha acessando o painel no próprio computador do servidor, ou defina ADMIN_PASSWORD.' });
   }
@@ -43,25 +46,11 @@ router.post('/api/admin/setup', (req, res) => {
   }
 });
 
-router.post('/api/admin/login', (req, res) => {
-  const ip = req.ip;
-  const locked = auth.checkRateLimit(ip);
-  if (locked) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${locked} min.` });
-  const stored = settings.get('admin_password_hash');
-  if (!stored || !auth.verifyPassword(req.body?.password || '', stored)) {
-    auth.registerFailure(ip);
-    return res.status(401).json({ error: 'Senha incorreta.' });
-  }
-  // Login em duas etapas: senha certa ainda não abre o painel
-  const dois = require('../admin2fa');
-  if (dois.ativo()) {
-    if (!req.body?.codigo) return res.status(401).json({ error: 'Digite o código do app autenticador.', precisa_codigo: true });
-    if (!dois.conferir(req.body.codigo)) {
-      auth.registerFailure(ip);
-      return res.status(401).json({ error: 'Código incorreto.', precisa_codigo: true });
-    }
-  }
-  auth.clearFailures(ip);
+router.post('/api/admin/login', async (req, res) => {
+  const r = await auth.entrarAdmin(req, req.body?.password, req.body?.codigo);
+  // Senha errada aqui responde como endereço inexistente: quem testa senhas não descobre o painel (o admin entra
+  // pela tela "Entrar" do site, que dá as mensagens normais)
+  if (!r.ok) return res.status(r.body?.precisa_codigo && r.status === 401 ? 401 : 404).json(r.body?.precisa_codigo ? r.body : auth.NAO_EXISTE);
   auth.createSession(req, res);
   res.json({ ok: true });
 });
@@ -77,7 +66,10 @@ router.post('/api/admin/erros/resolver', (req, res) => { require('../erros-site'
 
 router.post('/api/admin/password', (req, res) => {
   const { current, next } = req.body || {};
-  if (!auth.verifyPassword(current || '', settings.get('admin_password_hash'))) {
+  const locked = auth.checkRateLimit(req.ip);
+  if (locked) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${locked} min.` });
+  if (!auth.verifyPassword(typeof current === 'string' ? current : '', settings.get('admin_password_hash'))) {
+    auth.registerFailure(req.ip);
     return res.status(401).json({ error: 'Senha atual incorreta.' });
   }
   try {

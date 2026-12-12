@@ -92,7 +92,7 @@
 
           <form class="form" id="form-entrar">
             <label class="field"><span>E-mail ou celular</span><input type="text" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="voce@email.com ou (62) 99999-9999" required></label>
-            <label class="field"><span>Senha</span><input type="password" name="senha" autocomplete="current-password" required></label>
+            <label class="field"><span>Senha</span><input type="password" maxlength="200" name="senha" autocomplete="current-password" required></label>
             <label class="field" id="entrar-codigo" hidden><span>Código do app autenticador</span><input type="text" name="codigo" autocomplete="one-time-code" maxlength="12" placeholder="6 dígitos ou código de recuperação"></label>
             <button class="link-btn esqueci-link" type="button" id="esqueci-btn">Esqueci minha senha</button>
             <div class="form-msg" hidden></div>
@@ -112,8 +112,8 @@
             <h3 class="auth-sub">Criar senha nova</h3>
             <p class="muted" style="margin:0" id="redefinir-conta"></p>
             <div class="form-row senha-par">
-              <label class="field"><span>Nova senha</span><input type="password" name="nova" autocomplete="new-password" minlength="8" required></label>
-              <label class="field"><span>Confirme a senha</span><input type="password" name="nova_confirmacao" autocomplete="new-password" minlength="8" required></label>
+              <label class="field"><span>Nova senha</span><input type="password" maxlength="200" name="nova" autocomplete="new-password" minlength="8" required></label>
+              <label class="field"><span>Confirme a senha</span><input type="password" maxlength="200" name="nova_confirmacao" autocomplete="new-password" minlength="8" required></label>
             </div>
             <div class="form-msg" hidden></div>
             <button class="btn btn-primary btn-block" type="submit">Salvar senha nova</button>
@@ -122,8 +122,8 @@
           <form class="form" id="form-criar" hidden>
             <label class="field"><span>E-mail</span><input type="email" name="email" autocomplete="email" maxlength="120" required></label>
             <div class="form-row senha-par">
-              <label class="field"><span>Senha</span><input type="password" name="senha" autocomplete="new-password" minlength="8" required></label>
-              <label class="field"><span>Confirme a senha</span><input type="password" name="senha_confirmacao" autocomplete="new-password" minlength="8" required></label>
+              <label class="field"><span>Senha</span><input type="password" maxlength="200" name="senha" autocomplete="new-password" minlength="8" required></label>
+              <label class="field"><span>Confirme a senha</span><input type="password" maxlength="200" name="senha_confirmacao" autocomplete="new-password" minlength="8" required></label>
             </div>
             <div class="form-msg" hidden></div>
             <button class="btn btn-primary btn-block" type="submit">Criar conta</button>
@@ -133,7 +133,7 @@
             <p class="muted" style="margin:0">Só o básico para começar. O resto (e-mail, CPF e endereço) você completa depois, em <b>Minha conta → Meus dados</b>.</p>
             <label class="field"><span>Nome</span><input type="text" name="nome" autocomplete="name" maxlength="100" placeholder="Como você se chama" required></label>
             <label class="field"><span>Celular / WhatsApp</span><input type="text" name="telefone" inputmode="tel" data-mask="tel" maxlength="15" autocomplete="tel" placeholder="(62) 99999-9999" required></label>
-            <label class="field"><span>Senha</span><input type="password" name="senha" autocomplete="new-password" minlength="8" required></label>
+            <label class="field"><span>Senha</span><input type="password" maxlength="200" name="senha" autocomplete="new-password" minlength="8" required></label>
             <div class="aceites aceites-curto" role="group" aria-label="Aceites obrigatórios">
               <label class="aceite"><input type="checkbox" name="aceite_privacidade" required>
                 <span>Li a <a href="/privacidade#privacidade" target="_blank" rel="noopener">Política de Privacidade</a> e estou ciente de como os meus dados são tratados (LGPD).</span></label>
@@ -730,8 +730,8 @@
               <h2 id="senha-title">Trocar senha</h2>
               <p class="muted" id="senha-note" hidden>Sua conta entra pelo Google. Se quiser, defina uma senha para entrar também com e-mail.</p>
               <form class="form" id="form-senha">
-                <label class="field" id="senha-atual-field"><span>Senha atual</span><input type="password" name="atual" autocomplete="current-password"></label>
-                <label class="field"><span>Nova senha</span><input type="password" name="nova" autocomplete="new-password" minlength="8" required></label>
+                <label class="field" id="senha-atual-field"><span>Senha atual</span><input type="password" maxlength="200" name="atual" autocomplete="current-password"></label>
+                <label class="field"><span>Nova senha</span><input type="password" maxlength="200" name="nova" autocomplete="new-password" minlength="8" required></label>
                 <div class="form-msg" hidden></div>
                 <div><button class="btn" type="submit">Salvar senha</button></div>
               </form>
@@ -740,7 +740,7 @@
               <h2>Excluir conta</h2>
               <p class="muted">Apaga sua conta, sua loja e todos os seus anúncios. Não dá para desfazer.</p>
               <form class="form" id="form-excluir">
-                <label class="field" id="excluir-senha"><span>Confirme sua senha</span><input type="password" name="senha" autocomplete="current-password"></label>
+                <label class="field" id="excluir-senha"><span>Confirme sua senha</span><input type="password" maxlength="200" name="senha" autocomplete="current-password"></label>
                 <label class="field" id="excluir-confirma" hidden><span>Digite EXCLUIR para confirmar</span><input name="confirmacao"></label>
                 <div class="form-msg" hidden></div>
                 <div><button class="btn" type="submit" style="color:var(--deal)">Excluir minha conta</button></div>

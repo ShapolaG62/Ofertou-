@@ -13,6 +13,11 @@ async function api(path, opts = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !path.includes('/login') && !path.includes('/password')) { showAuth(); throw new Error(data.error || 'Sessão expirada'); }
+  // Painel escondido: sem a sessão de admin, as APIs do painel respondem "não encontrada" → volta para a tela Entrar
+  if (res.status === 404 && data.error === 'Rota não encontrada.' && path.startsWith('/api/admin')) {
+    const s = await fetch('/api/admin/session').catch(() => null);
+    if (!s || s.status === 404) { location.href = '/conta?voltar=/admin'; throw new Error('Sessão expirada'); }
+  }
   if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { dados: data });
   return data;
 }
@@ -33,6 +38,7 @@ async function boot() {
 
 async function showAuth(s) {
   s = s || await fetch('/api/admin/session').then(r => r.json());
+  if (s.error) { location.href = '/conta?voltar=/admin'; return; } // painel escondido: entra pela tela Entrar
   $('#app').classList.add('hidden');
   $('#auth').classList.remove('hidden');
   $('#setup-box').classList.toggle('hidden', !(s.needsSetup && s.canSetup));

@@ -19,4 +19,10 @@ function createLimiter(max, windowMinutes) {
   };
 }
 
-module.exports = { createLimiter };
+// Tentativas de senha por CONTA (o limite por IP não basta: um ataque pode vir de muitos IPs, e um login certo
+// na conta do próprio atacante não pode zerar as tentativas contra a conta dos outros)
+const porConta = createLimiter(10, 15);  // 10 senhas erradas por conta a cada 15 min
+const senhaAtual = createLimiter(8, 15); // confirmação da senha atual (trocar senha, excluir conta...)
+const chaveConta = v => String(v || '').trim().toLowerCase().slice(0, 200);
+
+module.exports = { createLimiter, porConta, senhaAtual, chaveConta };
