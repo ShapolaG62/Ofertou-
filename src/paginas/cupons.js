@@ -33,7 +33,7 @@ function documento({ titulo, descricao, corpo }) {
 <meta property="og:title" content="${h(titulo)} — Ofertou!"><meta property="og:description" content="${h(descricao)}"><meta property="og:image" content="/images/icon-512.png">
 <link rel="canonical" href="/cupons"><link rel="icon" href="/images/favicon-32x32.png">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/site.css?v=20261335">
+<link rel="stylesheet" href="/css/site.css?v=20261401">
 <script src="/js/tema.js?v=20261335"></script>
 <script src="/js/rodape-legal.js?v=20261336" defer></script>
 <style>

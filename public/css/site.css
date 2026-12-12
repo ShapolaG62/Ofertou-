@@ -3698,3 +3698,84 @@ body .tabs-line:not(.cli-nav) button[aria-selected="true"] { background: var(--a
 a.post-nome:hover { text-decoration: underline; }
 .post-loja { font-size: 12px; color: var(--ink-3); }
 @media (max-width: 640px) { .post-foto { width: 40px; height: 40px; } }
+
+/* Mensagens flutuante: Início, Mensagens e Ajuda (abas embaixo) */
+.chatf-painel { position: relative; overflow: hidden; border-radius: 20px; }
+.chatf-titulo { text-align: center; }
+.chatf-titulo > b { font-size: 17px; }
+.chatf-dentro .chatf-titulo { text-align: left; }
+.chatf-topo .chatf-icone[data-chatf="fechar"] { border: 0; background: none; font-size: 17px; }
+.chatf-topo .chatf-titulo:empty + .chatf-icone, .chatf-topo { min-height: 52px; }
+.chatf-abas { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); background: var(--surface); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+.chatf-dentro .chatf-abas { display: none; }
+.chatf-abas button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 8px 4px; border: 0; background: none; color: var(--ink-3); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; border-radius: 12px; }
+.chatf-abas button:hover { color: var(--ink); background: var(--surface-2); }
+.chatf-abas svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chatf-abas button.is-ativa { color: var(--brand); font-weight: 800; }
+.chatf-abas button.is-ativa .chatf-aba-fundo { fill: var(--brand); }
+.chatf-abas button.is-ativa svg path:not(.chatf-aba-fundo) { stroke: var(--surface); }
+.chatf-aba-n { position: absolute; top: 2px; left: calc(50% + 8px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--deal); color: #fff; font-size: 10.5px; display: grid; place-items: center; }
+.chatf-aba-n[hidden] { display: none; }
+/* Início */
+.chatf-no-inicio .chatf-topo { position: absolute; inset: 0 0 auto 0; z-index: 3; border: 0; background: transparent; }
+.chatf-no-inicio .chatf-topo .chatf-icone[data-chatf="fechar"] { color: #fff; }
+.chatf-no-inicio .chatf-corpo { background: var(--surface); }
+.chatf-heroi { padding: 64px 22px 86px; background: linear-gradient(150deg, #0c8f4f, #2bd37f); color: #fff; }
+.chatf-heroi p { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.15; }
+.chatf-heroi h2 { margin: 2px 0 0; font-size: 26px; font-weight: 800; line-height: 1.15; color: #fff; }
+.chatf-cartoes { display: grid; gap: 12px; padding: 0 14px 16px; margin-top: -60px; position: relative; }
+.chatf-cartao { display: block; width: 100%; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-md); font: inherit; text-align: left; text-decoration: none; }
+.chatf-cartao-acao { display: flex; align-items: center; gap: 12px; padding: 16px 18px; cursor: pointer; }
+.chatf-cartao-acao:hover { border-color: var(--brand); }
+.chatf-cartao-acao span { flex: 1; display: grid; gap: 3px; min-width: 0; }
+.chatf-cartao-acao b { font-size: 15.5px; }
+.chatf-cartao-acao small { color: var(--ink-3); font-size: 13.5px; line-height: 1.35; }
+.chatf-seta { width: 22px; height: 22px; flex: none; fill: var(--brand); }
+.chatf-links { padding: 4px 18px; }
+.chatf-links a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 0; color: var(--ink); text-decoration: none; font-size: 14.5px; }
+.chatf-links a + a { border-top: 1px solid var(--line); }
+.chatf-links a:hover { color: var(--brand); }
+.chatf-fora, .chatf-lupa, .chatf-mais { width: 19px; height: 19px; flex: none; fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chatf-duvidas { padding: 10px; }
+.chatf-busca-falsa { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 13px 14px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.chatf-busca-falsa:hover { background: var(--surface-3, var(--surface-2)); }
+.chatf-faq { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 14.5px; text-align: left; cursor: pointer; border-radius: 10px; }
+.chatf-faq:hover { color: var(--ink); background: var(--surface-2); }
+.chatf-duvidas .chatf-faq { padding: 11px 6px 11px 14px; }
+/* Mensagens vazia */
+.chatf-nada { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 32px 22px; text-align: center; }
+.chatf-nada b { font-size: 18px; }
+.chatf-nada span { color: var(--ink-2); font-size: 14px; line-height: 1.45; }
+.chatf-nada-ico { width: 40px; height: 40px; fill: var(--ink); stroke: none; margin-bottom: 4px; }
+.chatf-nada-ico path + path { fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.chatf-cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 20px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; }
+.chatf-cta:hover { background: var(--brand-strong); }
+.chatf-cta .chatf-seta { fill: #fff; width: 18px; height: 18px; }
+.chatf-cta-2 { margin-top: 2px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); }
+.chatf-cta-2:hover { background: var(--surface-2); border-color: var(--brand); }
+/* Ajuda */
+.chatf-ajuda-topo { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.chatf-busca { display: flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid transparent; }
+.chatf-busca:focus-within { border-color: var(--brand); }
+.chatf-busca input { flex: 1; min-width: 0; height: 46px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
+.chatf-ajuda-cab { display: grid; gap: 4px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.chatf-ajuda-cab b { font-size: 16px; }
+.chatf-ajuda-cab span { font-size: 14px; color: var(--ink-2); }
+.chatf-ajuda-cab small { font-size: 13px; color: var(--ink-3); margin-top: 6px; }
+#chatf-faq-lista { padding: 6px 4px; }
+#chatf-faq-lista .chatf-faq { color: var(--ink); padding: 14px; }
+.chatf-artigo { padding: 18px; display: grid; gap: 10px; }
+.chatf-artigo h3 { margin: 0; font-size: 17px; line-height: 1.35; }
+.chatf-artigo p { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--ink-2); }
+.chatf-artigo-pe { display: grid; justify-items: start; gap: 4px; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-3); }
+.chatf-artigo-pe .chatf-cta { margin-top: 6px; }
+.chatf-link { margin-top: 8px; color: var(--brand); font-weight: 700; text-decoration: none; }
+@media (max-width: 720px) {
+  .chatf-heroi { padding: 58px 20px 80px; }
+  .chatf-heroi p, .chatf-heroi h2 { font-size: 24px; }
+}
+.chatf-botao-fechar { display: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.chatf.is-aberto .chatf-botao { width: 56px; height: 56px; padding: 0; justify-content: center; border-radius: 50%; background: var(--brand); border-color: var(--brand); color: #fff; }
+.chatf.is-aberto .chatf-botao > .ico-linha, .chatf.is-aberto .chatf-botao-txt, .chatf.is-aberto .chatf-n { display: none; }
+.chatf.is-aberto .chatf-botao-fechar { display: block; }
+.chatf.is-aberto .chatf-botao:hover { background: var(--brand-strong); }

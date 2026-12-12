@@ -32,6 +32,11 @@
         <button class="chatf-icone" type="button" data-chatf="fechar" aria-label="Fechar">✕</button>
       </header>
       <div class="chatf-corpo" id="chatf-corpo"></div>
+      <nav class="chatf-abas" id="chatf-abas" aria-label="Seções">
+        <button type="button" data-aba="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="chatf-aba-fundo" d="M4 10.2 12 4l8 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M8.5 14.5c1.9 1.6 5.1 1.6 7 0"/></svg><span>Início</span></button>
+        <button type="button" data-aba="mensagens"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="chatf-aba-fundo" d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H13l-4 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg><span>Mensagens</span><b class="chatf-aba-n" hidden></b></button>
+        <button type="button" data-aba="ajuda"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="chatf-aba-fundo" cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/></svg><span>Ajuda</span></button>
+      </nav>
       <div class="chatf-banner" id="chatf-banner" hidden></div>
       <form class="chatf-escrever" id="chatf-form" hidden>
         <textarea name="texto" rows="1" maxlength="2000" placeholder="Escreva uma mensagem…"></textarea>
@@ -39,12 +44,12 @@
       </form>
     </section>
     <button class="chatf-botao" type="button" id="chatf-botao" aria-label="Mensagens" aria-expanded="false">
-      <svg class="ico-linha" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg><span class="chatf-botao-txt">Mensagens</span><b class="chatf-n" hidden></b>
+      <svg class="ico-linha" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5"/></svg><span class="chatf-botao-txt">Mensagens</span><svg class="chatf-botao-fechar" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></svg><b class="chatf-n" hidden></b>
     </button>`;
   document.body.appendChild(raiz);
   const $ = s => raiz.querySelector(s);
   const painel = $('#chatf-painel'), corpo = $('#chatf-corpo'), form = $('#chatf-form'), banner = $('#chatf-banner');
-  let ATUAL = null, MSGS = [], timer = null, MODO = 'chat', RESUMO = {}, contagemAntes = null;
+  let ATUAL = null, MSGS = [], timer = null, MODO = 'chat', RESUMO = {}, contagemAntes = null, ABA = 'inicio';
   const tituloOriginal = document.title.replace(/^\(\d+\+?\)\s*/, '');
 
   // ── Contador ─────────────────────────────────────────────────────────────
@@ -56,6 +61,7 @@
       const n = (r.nao_lidas || 0) + (r.pedidos || 0) + (r.sac || 0) + (r.sac_atendente ? r.sac_atendente.fila + r.sac_atendente.nao_lidas : 0);
       const b = $('.chatf-n');
       b.hidden = !n; b.textContent = n > 99 ? '99+' : n;
+      const na = $('.chatf-aba-n'); na.hidden = !n; na.textContent = n > 99 ? '99+' : n;
       // Chegou mensagem nova: o número vermelho pulsa e o botão fica destacado até a pessoa abrir
       if (contagemAntes !== null && n > contagemAntes) {
         b.classList.remove('chatf-pulso'); void b.offsetWidth; b.classList.add('chatf-pulso');
@@ -117,8 +123,7 @@
   // ── Lista ────────────────────────────────────────────────────────────────
   async function mostrarLista() {
     ATUAL = null; MODO = 'chat'; clearInterval(timer);
-    $('[data-chatf="voltar"]').hidden = true;
-    $('#chatf-titulo').innerHTML = '<b>Mensagens</b>';
+    modoAba('mensagens', 'Mensagens');
     $('[data-chatf="menu"]').hidden = true;
     form.hidden = true; banner.hidden = true;
     corpo.innerHTML = '<p class="chatf-vazio">Carregando…</p>';
@@ -134,7 +139,7 @@
           <span class="chatf-av chatf-av-sac">${ICO_FILA}</span>
           <span class="chatf-item-txt"><b>Fila do SAC</b><small>${sa.fila} na fila · ${sa.meus} com você</small></span>
           <span class="chatf-item-lado">${sa.fila + sa.nao_lidas ? `<b class="chatf-n-item">${sa.fila + sa.nao_lidas}</b>` : ''}</span></a>` : ''}`;
-      corpo.innerHTML = topo + (lista.length ? lista.map(c => `
+      corpo.innerHTML = (lista.length || sa || RESUMO.sac ? topo : '') + (lista.length ? lista.map(c => `
         <button type="button" class="chatf-item${c.nao_lidas || c.pedido_para_mim ? ' tem-novas' : ''}" data-conv="${c.id}">
           ${avatar(c.outro)}
           <span class="chatf-item-txt"><b>${esc(c.outro.nome)}</b>
@@ -142,7 +147,8 @@
               : c.status === 'bloqueada' ? 'Bloqueada' : c.ultima ? `${c.ultima.minha ? 'Você: ' : ''}${esc(c.ultima.texto)}` : ''}</small></span>
           <span class="chatf-item-lado"><small>${hora(c.ultima_msg_at)}</small>${c.nao_lidas ? `<b class="chatf-n-item">${c.nao_lidas}</b>` : c.pedido_para_mim ? '<b class="chatf-n-item">!</b>' : ''}</span>
         </button>`).join('')
-        : '<p class="chatf-vazio">Nenhuma conversa ainda. Abra o perfil de alguém ou a página de uma loja para começar.</p>');
+        : `<div class="chatf-nada">${ICO_MSG}<b>Nenhuma conversa ainda</b><span>As conversas com lojas, pessoas e a nossa equipe aparecem aqui.</span>
+            ${sa?.admin ? '' : `<button type="button" class="chatf-cta" data-sac>Envie uma mensagem ${ICO_ENVIAR}</button>`}</div>`);
     } catch (err) { corpo.innerHTML = `<p class="chatf-vazio">${esc(err.message)}</p>`; }
   }
 
@@ -154,6 +160,7 @@
     form.texto.placeholder = 'Escreva uma mensagem…';
     ATUAL = d.conversa; MSGS = d.mensagens;
     pedidoFoco = foco;
+    modoDentro();
     $('[data-chatf="voltar"]').hidden = false;
     $('[data-chatf="menu"]').hidden = false;
     cabecalho();
@@ -285,6 +292,7 @@
   }
   async function abrirSac() {
     ATUAL = null; MODO = 'sac'; clearInterval(timer);
+    modoDentro();
     $('[data-chatf="voltar"]').hidden = false;
     $('[data-chatf="menu"]').hidden = true;
     form.hidden = true; banner.hidden = true;
@@ -325,13 +333,122 @@
   });
 
 
+  // ── Abas: Início, Mensagens e Ajuda ─────────────────────────────────────
+  const ICO_ENVIAR = '<svg class="chatf-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 20 12 5 19.5l2.2-7.5z"/></svg>';
+  const ICO_FORA = '<svg class="chatf-fora" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/></svg>';
+  const ICO_LUPA = '<svg class="chatf-lupa" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>';
+  const ICO_MAIS = '<svg class="chatf-mais" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>';
+  const ICO_MSG = '<svg class="chatf-nada-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H13l-4 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5" stroke="var(--surface)"/></svg>';
+  function marcarAba(aba) {
+    ABA = aba;
+    raiz.querySelectorAll('[data-aba]').forEach(b => { const ativa = b.dataset.aba === aba; b.classList.toggle('is-ativa', ativa); b.setAttribute('aria-current', ativa ? 'page' : 'false'); });
+  }
+  // Lista de uma aba: título centralizado, sem voltar, com as abas embaixo
+  function modoAba(aba, titulo) {
+    marcarAba(aba);
+    painel.classList.remove('chatf-no-inicio', 'chatf-dentro');
+    $('[data-chatf="voltar"]').hidden = true; $('[data-chatf="menu"]').hidden = true;
+    $('#chatf-titulo').innerHTML = `<b>${titulo}</b>`;
+    form.hidden = true; banner.hidden = true;
+  }
+  // Dentro de uma conversa, do suporte ou de uma resposta: voltar e sem as abas
+  function modoDentro() { painel.classList.remove('chatf-no-inicio'); painel.classList.add('chatf-dentro'); }
+
+  let FAQ = null;
+  async function carregarFaq() {
+    if (FAQ) return FAQ;
+    try {
+      const html = await (await fetch('/ajuda', { credentials: 'same-origin' })).text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      FAQ = [...doc.querySelectorAll('#duvidas details')].map(d => ({
+        q: (d.querySelector('summary')?.textContent || '').trim(),
+        a: [...d.querySelectorAll('p, li')].map(x => x.textContent.trim()).filter(Boolean),
+      })).filter(f => f.q);
+    } catch { FAQ = []; }
+    return FAQ;
+  }
+  const semAcento = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const itensFaq = lista => lista.map(f => `<button type="button" class="chatf-faq" data-faq="${FAQ.indexOf(f)}"><span>${esc(f.q)}</span>${ICO_MAIS}</button>`).join('');
+
+  async function mostrarInicio() {
+    ATUAL = null; MODO = 'inicio'; clearInterval(timer);
+    modoAba('inicio', '');
+    painel.classList.add('chatf-no-inicio');
+    const pub = await fetch('/api/settings/public').then(r => r.json()).catch(() => ({}));
+    const sa = RESUMO.sac_atendente;
+    const tempo = new Date().getHours();
+    const saudacao = tempo < 12 ? 'Bom dia' : tempo < 18 ? 'Boa tarde' : 'Boa noite';
+    corpo.innerHTML = `<div class="chatf-heroi"><p>${saudacao} 👋</p><h2>Como podemos ajudar?</h2></div>
+      <div class="chatf-cartoes">
+        ${sa?.admin ? `<a class="chatf-cartao chatf-cartao-acao" href="/admin#sac"><span><b>Fila do SAC</b><small>${sa.fila} na fila · ${sa.meus} com você</small></span>${ICO_ENVIAR}</a>`
+          : `<button type="button" class="chatf-cartao chatf-cartao-acao" data-sac><span><b>Envie uma mensagem</b><small>${RESUMO.sac ? `Você tem ${RESUMO.sac} resposta(s) do suporte` : 'A nossa equipe responde aqui mesmo'}</small></span>${ICO_ENVIAR}</button>`}
+        ${pub.whatsapp_link || pub.telegram_link || pub.legal_email ? `<div class="chatf-cartao chatf-links">
+          ${pub.whatsapp_link ? `<a href="${esc(pub.whatsapp_link)}" target="_blank" rel="noopener">Grupo de ofertas no WhatsApp ${ICO_FORA}</a>` : ''}
+          ${pub.telegram_link ? `<a href="${esc(pub.telegram_link)}" target="_blank" rel="noopener">Canal no Telegram ${ICO_FORA}</a>` : ''}
+          ${pub.legal_email ? `<a href="mailto:${esc(pub.legal_email)}">Suporte por e-mail ${ICO_FORA}</a>` : ''}</div>` : ''}
+        <div class="chatf-cartao chatf-duvidas">
+          <button type="button" class="chatf-busca-falsa" data-aba="ajuda"><b>Qual é a sua dúvida?</b>${ICO_LUPA}</button>
+          <div id="chatf-faq-inicio"></div>
+        </div>
+      </div>`;
+    const faq = await carregarFaq();
+    const caixa = corpo.querySelector('#chatf-faq-inicio');
+    if (caixa && MODO === 'inicio') caixa.innerHTML = itensFaq(faq.slice(0, 3));
+  }
+
+  async function mostrarAjuda(busca = '') {
+    ATUAL = null; MODO = 'ajuda'; clearInterval(timer);
+    modoAba('ajuda', 'Ajuda');
+    corpo.innerHTML = `<div class="chatf-ajuda-topo"><label class="chatf-busca"><input type="search" id="chatf-busca" placeholder="Qual é a sua dúvida?" maxlength="80" autocomplete="off" value="${esc(busca)}">${ICO_LUPA}</label></div>
+      <div class="chatf-ajuda-cab"><b>Perguntas frequentes</b><span>As dúvidas mais comuns</span><small id="chatf-faq-n"></small></div>
+      <div id="chatf-faq-lista"><p class="chatf-vazio">Carregando…</p></div>`;
+    await carregarFaq();
+    filtrarAjuda(busca);
+    const campo = corpo.querySelector('#chatf-busca');
+    campo?.addEventListener('input', () => filtrarAjuda(campo.value));
+    if (matchMedia('(pointer: fine)').matches) campo?.focus();
+  }
+  function filtrarAjuda(busca) {
+    const lista = corpo.querySelector('#chatf-faq-lista');
+    if (!lista || !FAQ) return;
+    const termos = semAcento(busca).split(/\s+/).filter(Boolean);
+    const achadas = FAQ.filter(f => termos.every(t => semAcento(`${f.q} ${f.a.join(' ')}`).includes(t)));
+    corpo.querySelector('#chatf-faq-n').textContent = `${achadas.length} ${achadas.length === 1 ? 'artigo' : 'artigos'}`;
+    lista.innerHTML = achadas.length ? itensFaq(achadas)
+      : `<div class="chatf-nada"><b>Nada encontrado</b><span>Veja o Guia do usuário completo ou fale com a nossa equipe.</span>
+          <a class="chatf-cta" href="/ajuda">Abrir o Guia do usuário</a>${RESUMO.sac_atendente?.admin ? '' : '<button type="button" class="chatf-cta chatf-cta-2" data-sac>Envie uma mensagem</button>'}</div>`;
+  }
+  function abrirFaq(i) {
+    const f = FAQ?.[i];
+    if (!f) return;
+    MODO = 'faq';
+    modoDentro();
+    $('[data-chatf="voltar"]').hidden = false; $('[data-chatf="menu"]').hidden = true;
+    $('#chatf-titulo').innerHTML = '<b>Ajuda</b>';
+    form.hidden = true; banner.hidden = true;
+    corpo.innerHTML = `<article class="chatf-artigo"><h3>${esc(f.q)}</h3>${f.a.map(t => `<p>${esc(t)}</p>`).join('')}
+      <div class="chatf-artigo-pe"><span>Não resolveu?</span>${RESUMO.sac_atendente?.admin ? '' : `<button type="button" class="chatf-cta" data-sac>Envie uma mensagem ${ICO_ENVIAR}</button>`}
+      <a class="chatf-link" href="/ajuda">Ver o Guia do usuário completo</a></div></article>`;
+    corpo.scrollTop = 0;
+  }
+  let VOLTAR_PARA = 'mensagens';
+  function irPara(aba) {
+    VOLTAR_PARA = aba;
+    if (aba === 'inicio') return mostrarInicio();
+    if (aba === 'ajuda') return mostrarAjuda('');
+    return mostrarLista();
+  }
+
   // ── Eventos ──────────────────────────────────────────────────────────────
   function abrirPainel(lista = true) {
     painel.hidden = false;
     $('#chatf-botao').setAttribute('aria-expanded', 'true');
     raiz.classList.add('is-aberto');
     $('#chatf-botao').classList.remove('tem-novas');
-    if (lista) mostrarLista();
+    if (lista) {
+      const n = (RESUMO.nao_lidas || 0) + (RESUMO.pedidos || 0) + (RESUMO.sac || 0);
+      irPara(n ? 'mensagens' : 'inicio');
+    }
   }
   function fecharPainel() {
     painel.hidden = true;
@@ -343,7 +460,11 @@
   $('#chatf-botao').addEventListener('click', () => (painel.hidden ? abrirPainel() : fecharPainel()));
   raiz.addEventListener('click', async e => {
     if (e.target.closest('[data-chatf="fechar"]')) return fecharPainel();
-    if (e.target.closest('[data-chatf="voltar"]')) return mostrarLista();
+    if (e.target.closest('[data-chatf="voltar"]')) return irPara(MODO === 'faq' ? 'ajuda' : VOLTAR_PARA);
+    const aba = e.target.closest('[data-aba]');
+    if (aba) return irPara(aba.dataset.aba);
+    const fq = e.target.closest('[data-faq]');
+    if (fq) return abrirFaq(Number(fq.dataset.faq));
     const cp = e.target.closest('[data-copiar]');
     if (cp) { navigator.clipboard.writeText(cp.dataset.copiar).then(() => { cp.textContent = 'Copiado!'; setTimeout(() => { cp.textContent = 'Copiar'; }, 1500); }); return; }
     const pa = e.target.closest('[data-pacao]');
