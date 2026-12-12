@@ -264,6 +264,7 @@ app.get('/api/sessao', (req, res) => {
 });
 
 app.get('/robots.txt', (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300'); // a Cloudflare guarda no máximo 5 min: mudanças valem logo
   res.type('text/plain').send([
     // As áreas privadas não são listadas aqui (o robots.txt é público e viraria um mapa para invasores): elas mandam
     // "noindex" no cabeçalho (src/protecao.js). Só os links de saída, que não devem ser visitados pelos buscadores.
