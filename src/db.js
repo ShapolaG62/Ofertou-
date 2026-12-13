@@ -164,6 +164,10 @@ if (!offerColumns.includes('preco_sem_cupom')) db.exec('ALTER TABLE offers ADD C
 // Prova social informada pela loja (Shopee e busca do Mercado Livre): quantos já venderam e a nota das avaliações (0 a 5)
 if (!offerColumns.includes('vendidos')) db.exec('ALTER TABLE offers ADD COLUMN vendidos INTEGER');
 if (!offerColumns.includes('avaliacao')) db.exec('ALTER TABLE offers ADD COLUMN avaliacao REAL');
+// Rastreio de preços: quando o preço foi conferido na loja pela última vez, e quando a oferta saiu por ter acabado a promoção
+if (!offerColumns.includes('conferido_em')) db.exec('ALTER TABLE offers ADD COLUMN conferido_em TEXT');
+if (!offerColumns.includes('retirada_em')) db.exec('ALTER TABLE offers ADD COLUMN retirada_em TEXT');
+db.exec('CREATE INDEX IF NOT EXISTS idx_offers_conferir ON offers (store_id, conferido_em) WHERE fonte = \'auto\'');
 if (!offerColumns.includes('loja_id')) {
   db.exec('ALTER TABLE offers ADD COLUMN loja_id INTEGER REFERENCES lojas(id) ON DELETE CASCADE');
 }

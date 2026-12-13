@@ -491,6 +491,9 @@ router.post('/api/admin/acessos/geoip/atualizar', (req, res) => {
 // ── Avisos na entrada (janelas na tela de ofertas) ──
 const avisos = require('../avisos');
 const respostaAvisos = () => ({ avisos: avisos.listar(), tipos: avisos.TIPOS, publicos: avisos.PUBLICOS, frequencias: avisos.FREQUENCIAS, max: avisos.MAX_ATIVOS });
+// Rastreio de preços (Painel → Mineração)
+router.get('/api/admin/rastreio', (req, res) => res.json(require('../rastreio-precos').painel()));
+
 // Área quente: mapa de calor, áreas e produtos mais clicados, mais procurados e a prioridade de mineração
 router.get('/api/admin/area-quente', (req, res) => res.json(require('../area-quente').resumo({ dias: req.query.dias, pagina: req.query.pagina })));
 router.get('/api/admin/area-quente/mapa', (req, res) => res.json(require('../area-quente').mapa(req.query)));

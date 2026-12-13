@@ -40,7 +40,15 @@ function saveDeal(store, deal, opts = {}) {
   const anterior = round2(Number(deal.preco_anterior));
   const desconto = discountOf(atual, anterior);
   if (!produto || !deal.store_product_id || !deal.original_url) return null;
-  if (!(atual > 0) || desconto < minDiscount || desconto > MAX_DISCOUNT) return null;
+  if (!(atual > 0) || desconto < minDiscount || desconto > MAX_DISCOUNT) {
+    // A loja mostrou o produto com preço riscado, mas o desconto acabou (ou ficou pequeno): sai do site agora,
+    // em vez de ficar até 24 h no ar com o preço antigo. Sem preço riscado na leitura não dá para saber: fica.
+    if (fonte === 'auto' && atual > 0 && anterior > 0 && desconto < minDiscount && deal.store_product_id) {
+      const velha = db.get("SELECT id, preco_atual FROM offers WHERE store_id = ? AND store_product_id = ? AND fonte = 'auto'", store.id, String(deal.store_product_id));
+      if (velha) retirar(velha.id, atual);
+    }
+    return null;
+  }
   // ignorarProibidas: a repostagem de ofertas dos grupos de origem grava mesmo com palavra proibida (escolha do dono)
   if (fonte === 'auto' && !opts.ignorarProibidas && palavrasProibidas.bloqueia(produto)) return null;
 
@@ -70,7 +78,7 @@ function saveDeal(store, deal, opts = {}) {
            original_url = ?, affiliate_url = ?, aff_fixed = ?, fonte = ?, expires_at = ?, subcategoria = ?,
            comissao_pct = COALESCE(?, comissao_pct), comissao_extra_pct = COALESCE(?, comissao_extra_pct),
            vendidos = COALESCE(?, vendidos), avaliacao = COALESCE(?, avaliacao),
-           updated_at = datetime('now'), last_seen_at = datetime('now')
+           updated_at = datetime('now'), last_seen_at = datetime('now'), conferido_em = datetime('now')
          WHERE id = ?`,
         produto, atual, anterior, desconto, deal.imagem || null, deal.original_url, affiliate, affFixed,
         fonte, expiresAt, classifySubcategory(produto, existing.categoria), comissao, comissaoExtra, vendidos, avaliacao, existing.id
@@ -184,6 +192,16 @@ function refreshAffiliateLinks() {
 }
 
 // Remove do banco ofertas automáticas que não aparecem há mais de 30 dias.
+// Saiu da promoção (ou da loja): fica fora do site até a mineração achar o produto com desconto de novo.
+// precoNovo (opcional) entra no histórico de preço.
+function retirar(id, precoNovo = null) {
+  const o = db.get('SELECT preco_atual FROM offers WHERE id = ?', id);
+  if (!o) return false;
+  db.run(`UPDATE offers SET last_seen_at = datetime('now', '-2 days'), conferido_em = datetime('now'), retirada_em = datetime('now') WHERE id = ? AND fonte = 'auto'`, id);
+  if (precoNovo > 0 && Number(o.preco_atual) !== round2(precoNovo)) db.run('INSERT INTO price_history (offer_id, price) VALUES (?, ?)', id, round2(precoNovo));
+  return true;
+}
+
 function purgeOld() {
   return db.run(`DELETE FROM offers WHERE fonte = 'auto' AND last_seen_at < datetime('now', '-30 days')`).changes;
 }
@@ -220,5 +238,6 @@ function reclassifyAll() {
 }
 
 module.exports = {
+  retirar,
   activeClause, saveDeal, listActive, stats, isActive, listForAdmin, refreshAffiliateLinks, purgeOld, reclassifyAll, reclassifyOne,
 };

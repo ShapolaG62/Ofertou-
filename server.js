@@ -405,6 +405,7 @@ if (process.env.VERCEL) {
     console.log(`🔐 Painel: http://localhost:${PORT}/admin`);
     console.log('==================================================\n');
     if (process.env.DISABLE_MINER !== '1') miner.startScheduler();
+    if (process.env.DISABLE_MINER !== '1') require('./src/rastreio-precos').iniciar(); // confere os preços das ofertas na loja, sem parar
     if (process.env.DISABLE_MINER !== '1') require('./src/comissao-shopee').iniciar(); // comissão das ofertas antigas da Shopee
     if (process.env.DISABLE_AGENDA !== '1') require('./src/whatsapp-proprio').iniciar(); // volta a conectar o número, antes do agendamento
     if (process.env.DISABLE_AGENDA !== '1') require('./src/agenda').iniciar();

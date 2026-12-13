@@ -220,7 +220,7 @@ $$('.tab').forEach(t => t.addEventListener('click', () => {
   if (t.dataset.tab === 'chatmod' && !$('#mod-quadro').src) $('#mod-quadro').src = '/moderacao?embed=1';
   if (t.dataset.tab === 'dash') loadDashboard();
   mostrarNumerosAba(t.dataset.tab);
-  if (t.dataset.tab === 'mining') loadStores();
+  if (t.dataset.tab === 'mining') { loadStores(); rtCarregar().catch(() => {}); }
   if (t.dataset.tab === 'equipe' && !$('#eq-quadro').src) $('#eq-quadro').src = '/equipe?embed=1';
   if (t.dataset.tab === 'users') { loadUsers(); loadModLog(); }
   if (t.dataset.tab === 'ads') loadAds();
@@ -2912,3 +2912,20 @@ document.querySelector('.tab[data-tab="aq"]')?.addEventListener('click', () => a
 $('#aq-form')?.addEventListener('change', e => (e.target.name === 'dias' ? aqCarregar() : aqMapa()).catch(err => globalMsg(err.message, false)));
 let aqRedim;
 addEventListener('resize', () => { clearTimeout(aqRedim); aqRedim = setTimeout(() => { if (AQ.mapa && !$('[data-body="aq"]').classList.contains('hidden')) aqMapa().catch(() => {}); }, 250); });
+
+
+// ── Rastreio de preços (src/rastreio-precos.js) ─────────────────────────────
+async function rtCarregar() {
+  const d = await api('/api/admin/rastreio');
+  const n = v => Number(v || 0).toLocaleString('pt-BR');
+  const hojeT = d.lojas.reduce((a, l) => ({ c: a.c + l.conferidas, m: a.m + l.mudaram, r: a.r + l.retiradas }), { c: 0, m: 0, r: 0 });
+  $('#rt-resumo').innerHTML = `<div><b>${n(hojeT.c)}</b><span>conferidas hoje</span></div><div><b>${n(hojeT.m)}</b><span>preços atualizados hoje</span></div>
+    <div><b>${n(hojeT.r)}</b><span>retiradas hoje (promoção acabou)</span></div><div><b>${n(d.semana.retiradas)}</b><span>retiradas em 7 dias</span></div>`
+    + (d.ativo ? '' : '<div style="grid-column:1/-1"><span>⚠️ O rastreio está <b>desligado</b>.</span></div>');
+  $('#rt-lojas').innerHTML = d.lojas.map(l => {
+    const pct = l.no_ar ? Math.round(l.conferidas_24h / l.no_ar * 100) : 0;
+    return `<tr><td><b>${esc(l.nome)}</b>${l.descansando ? '<br><small class="hint">descansando 30 min (loja não respondeu)</small>' : ''}</td>
+      <td class="num">${n(l.conferidas)}</td><td class="num">${n(l.mudaram)}</td><td class="num">${n(l.retiradas)}</td><td class="num hide-sm">${n(l.falhas)}</td>
+      <td class="num">${n(l.conferidas_24h)} de ${n(l.no_ar)}<span class="rt-barra"><i style="width:${pct}%"></i></span></td></tr>`;
+  }).join('');
+}
