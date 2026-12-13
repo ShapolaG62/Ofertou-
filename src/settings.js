@@ -112,6 +112,8 @@ const DEFAULTS = {
   //  • Pix pela chave, transferência bancária e link de pagamento: o admin confirma cada pedido.
   mp_access_token: '',
   mp_webhook_secret: '',
+  // Prioridade fixa da mineração (Painel → Mineração): um termo por linha, minerados em TODAS as rodadas, antes do resto
+  mineracao_prioridade: 'impressora 3d | informatica\nfilamento pla | informatica\nfilamento petg | informatica\ncelular | celulares\nsmartphone | celulares\nnotebook | informatica\ntablet | celulares',
   rastreio_ativo: '1',     // Rastreio de preços: confere as ofertas do site direto na loja e tira as que saíram da promoção
   aq_ativa: '1',          // Área quente: mapa de calor do site (só de quem aceitou os cookies de estatística)
   aq_prioridade_qtd: '15', // termos mais procurados/clicados que entram primeiro em cada rodada da mineração (0 = desligado) // "Assinatura secreta" dos webhooks (Mercado Pago → Suas integrações → Webhooks)

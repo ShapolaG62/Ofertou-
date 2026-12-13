@@ -113,6 +113,7 @@
   .aq-prod { display: flex; align-items: center; gap: 8px; min-width: 0; }
   .aq-prod img { width: 40px; height: 40px; flex: 0 0 40px; object-fit: contain; background: #fff; border-radius: 8px; }
   .aq-prod a { overflow-wrap: anywhere; }
+  textarea.prio-termos { min-height: 150px; font-size: 14px; }
   .rt-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-top: 10px; }
   .rt-resumo div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
   .rt-resumo b { display: block; font-size: 22px; }
@@ -1118,7 +1119,10 @@
         <div class="panel">
           <h2>Lojas mineradas automaticamente</h2>
           <div class="row" id="enabled-stores" style="gap:18px;margin:10px 0 4px"></div>
-          <h3 class="termos-titulo">Termos de busca <span class="termos-total" id="termos-total">—</span></h3>
+          <h3 class="termos-titulo">⭐ Prioridade de mineração</h3>
+          <p class="hint" style="margin-top:-4px">Estes termos são minerados em <b>todas as rodadas</b>, em todas as lojas, antes de qualquer outro (depois deles vêm os mais pesquisados e clicados da Área quente e o rodízio normal da lista abaixo). Um por linha; a categoria depois de "|" é opcional (ex.: <code>impressora 3d | informatica</code>). Use poucos termos (até uns 20), porque cada um é buscado em toda rodada.</p>
+          <textarea name="mineracao_prioridade" class="prio-termos" rows="7" maxlength="3000" placeholder="impressora 3d | informatica&#10;celular | celulares"></textarea>
+          <h3 class="termos-titulo" style="margin-top:16px">Termos de busca <span class="termos-total" id="termos-total">—</span></h3>
           <p class="hint" id="termos-ciclo" style="margin-top:-4px"></p>
           <p class="hint">Um termo por linha. Opcional: indique a categoria depois de "|" (ex.: <code>air fryer | cozinha</code>). Categorias: <span id="cat-list"></span>.</p>
           <div class="row novo-termo" style="gap:8px;margin:6px 0 10px;align-items:end">
@@ -2360,7 +2364,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
 </dialog>
 
 <script src="/js/menu-celular.js?v=20261335"></script>
-<script src="/js/admin.js?v=20261344"></script>
+<script src="/js/admin.js?v=20261345"></script>
 <script src="/js/wa-temas.js?v=20261335"></script>
 <script src="/js/envio-resultados.js?v=20261335"></script>
 <script src="/js/wa-proprio.js?v=20261335"></script>

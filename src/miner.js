@@ -164,14 +164,24 @@ function nextBatch(all) {
 
 // Prioridade de mineração (Painel → Área quente): os termos mais procurados no site e os dos produtos mais clicados
 // nos últimos 3 dias entram primeiro em cada rodada (até aq_prioridade_qtd), antes do lote normal da lista.
+// Primeiro a lista fixa do painel (mineracao_prioridade, sempre), depois os da Área quente.
+function prioridadeFixa() {
+  return String(settings.get('mineracao_prioridade') || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 60)
+    .map(l => { const [q, c] = l.split('|').map(x => x.trim()); return { query: q.toLowerCase().slice(0, 60), cat: c || null }; })
+    .filter(t => t.query.length >= 2);
+}
 function comPrioridade(lote) {
-  let prio = [];
-  try { prio = require('./area-quente').prioridadeMineracao(); } catch (err) { console.error('[MINER] prioridade:', err.message); }
-  if (!prio.length) return lote;
+  let quentes = [];
+  try { quentes = require('./area-quente').prioridadeMineracao(); } catch (err) { console.error('[MINER] prioridade:', err.message); }
   const lista = settings.getSearchTerms();
   const chave = q => String(q).toLowerCase().trim();
-  const naFrente = prio.map(p => ({ query: p.termo, cat: (lista.find(t => chave(t.query) === chave(p.termo)) || {}).cat || null, prioridade: true }));
-  const ja = new Set(naFrente.map(t => chave(t.query)));
+  const naFrente = [], ja = new Set();
+  for (const t of [...prioridadeFixa(), ...quentes.map(p => ({ query: p.termo, cat: null }))]) {
+    if (ja.has(chave(t.query))) continue;
+    ja.add(chave(t.query));
+    naFrente.push({ query: t.query, cat: t.cat || (lista.find(x => chave(x.query) === chave(t.query)) || {}).cat || null, prioridade: true });
+  }
+  if (!naFrente.length) return lote;
   return [...naFrente, ...lote.filter(t => !ja.has(chave(t.query)))];
 }
 
@@ -249,5 +259,5 @@ function startScheduler() {
 }
 
 module.exports = {
-  _mineStore: mineStore, _paraTestes: ({ pausa } = {}) => { if (pausa !== undefined) DELAY_BETWEEN_QUERIES_MS = pausa; },
+  _mineStore: mineStore, _comPrioridade: comPrioridade, _paraTestes: ({ pausa } = {}) => { if (pausa !== undefined) DELAY_BETWEEN_QUERIES_MS = pausa; },
   minerarTermo, statusPublico, runMining, pararMineracao, getState, startScheduler };
