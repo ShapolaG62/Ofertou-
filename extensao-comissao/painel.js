@@ -3,12 +3,15 @@
 // "Buscar automaticamente" e entrega a página do Mercado Livre que a extensão trouxe (o Painel lê e importa).
 (() => {
   'use strict';
+  // O Painel não fica mais em /admin: mora num endereço secreto. A extensão reconhece a página pela marca que só
+  // o Painel tem (e não roda na tela da chave de acesso nem no resto do site).
+  if (!document.querySelector('meta[name="ofertou-painel"]')) return;
   const ORIGEM = location.origin;
   chrome.storage.local.set({ painel: ORIGEM, soGanhoCliente: false }); // endereço do Painel, para voltar depois de buscar
 
   // Leitor do Mercado Livre: a chave para a extensão falar com o site (só o administrador logado recebe).
   // O Painel abre sozinho ou dentro da Central (/central, num quadro): vale nos dois casos, uma vez só por página
-  const dentroDaCentral = window !== window.top && window.parent === window.top && location.pathname.startsWith('/admin');
+  const dentroDaCentral = window !== window.top && window.parent === window.top;
   if (window === window.top || dentroDaCentral) {
     fetch('/api/admin/extensao/leitor', { cache: 'no-store', credentials: 'same-origin' })
       .then(r => (r.ok ? r.json() : null))

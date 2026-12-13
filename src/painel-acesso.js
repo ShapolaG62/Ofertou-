@@ -187,7 +187,16 @@ function rotas(app, { PAINEL_DIR, naoEncontrada }) {
     if (/^\/admin(\.html)?\/?$/i.test(p) || /^\/js\/admin\.js$/i.test(p)) {
       if (req.method !== 'GET' || p.endsWith('.js')) return html404(res);
       const podeVer = auth.hasPassword() ? auth.isLoggedIn(req) : auth.isLocalRequest(req);
-      if (!podeVer) return html404(res);
+      if (!podeVer) {
+        // Vindo de outro site (a extensão volta do Mercado Livre para /admin): o navegador não manda o cookie da
+        // sessão (SameSite=Strict) nessa ida. Responde "não encontrada" com um recarregar: a segunda ida já é do
+        // próprio site, com o cookie. Robôs e quem não é admin continuam vendo só a página inexistente.
+        if (req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-dest'] === 'document') {
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(404).type('html').send('<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Ofertou!</title><script>location.replace(location.href)</script>');
+        }
+        return html404(res);
+      }
       const q = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
       res.setHeader('Cache-Control', 'no-store');
       return res.redirect(302, caminho() + q);

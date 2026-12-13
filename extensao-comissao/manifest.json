@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Ofertou! Mercado Livre",
   "short_name": "Ofertou ML",
-  "version": "2.17.3",
+  "version": "2.18.0",
   "description": "Lê para o Ofertou! os anúncios do Mercado Livre (busca dos termos e repostagem) e leva as ofertas relâmpago, os cupons, os produtos com comissão extra, além do saldo e das vendas de afiliado do Mercado Livre e da Magalu, sem copiar e colar.",
   "icons": {
     "16": "icone.png",
@@ -68,10 +68,10 @@
     },
     {
       "matches": [
-        "https://tanoofertou.com.br/admin*",
-        "https://www.tanoofertou.com.br/admin*",
-        "http://localhost/admin*",
-        "http://127.0.0.1/admin*"
+        "https://tanoofertou.com.br/*",
+        "https://www.tanoofertou.com.br/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
       ],
       "js": [
         "painel.js"

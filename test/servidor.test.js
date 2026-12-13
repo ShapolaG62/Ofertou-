@@ -112,6 +112,11 @@ test('painel: endereço secreto, chave de acesso por aparelho e /admin inexisten
   // Visitante: nada no endereço secreto
   for (const p of [caminho, caminho + '/painel.js', '/admin', '/admin.html', '/js/admin.js']) assert.equal((await pede(p)).status, 404, p);
   assert.equal((await digitarChave('', chave)).status, 404, 'sem login a tela da chave nem existe');
+  // Volta da extensão (vinda do Mercado Livre): o navegador não manda o cookie Strict; a página recarrega uma vez
+  const deFora = await pede('/admin?ml-importar=1', { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document' } });
+  assert.equal(deFora.status, 404);
+  assert.match(await deFora.text(), /location\.replace\(location\.href\)/);
+  assert.doesNotMatch(await (await pede('/admin', { headers: { 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'document' } })).text(), /location\.replace/, 'do próprio site: só a página inexistente');
 
   const admin = cookieDe(await json('/api/admin/login', { password: SENHA }));
   const com = h => ({ headers: { Cookie: admin, ...h } });
@@ -124,6 +129,7 @@ test('painel: endereço secreto, chave de acesso por aparelho e /admin inexisten
   assert.equal(tela.status, 200);
   const html = await tela.text();
   assert.match(html, /Chave de acesso/);
+  assert.ok(!html.includes('ofertou-painel'), 'a extensão não roda na tela da chave');
   assert.ok(!/data-tab=|\/api\/admin/.test(html), 'a tela da chave não mostra nada do painel');
   assert.equal(tela.headers.get('referrer-policy'), 'no-referrer');
   assert.match(tela.headers.get('x-robots-tag'), /noindex/);
@@ -144,6 +150,7 @@ test('painel: endereço secreto, chave de acesso por aparelho e /admin inexisten
   const painel = await pede(caminho, { headers: { Cookie: liberado } });
   const ph = await painel.text();
   assert.match(ph, /data-tab="account"/);
+  assert.match(ph, /<meta name="ofertou-painel"/, 'a marca que a extensão usa para achar o painel');
   assert.ok(ph.includes(caminho + '/painel.js?v='), 'o código do painel vem do endereço secreto');
   assert.ok(!ph.includes('<!--'), 'sem comentários no HTML');
   assert.equal(painel.headers.get('cache-control'), 'no-store');
