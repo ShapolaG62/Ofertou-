@@ -664,8 +664,8 @@ router.get('/api/admin/publicidade', (req, res) => {
 
 router.post('/api/admin/publicidade/upload',
   express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '3mb' }),
-  (req, res) => {
-    try { res.json({ ok: true, url: anuncios.saveUpload(req.body) }); } catch (err) { sendError(res, err); }
+  async (req, res) => {
+    try { res.json({ ok: true, url: await anuncios.saveUpload(req.body) }); } catch (err) { sendError(res, err); }
   });
 
 // Vídeo do banner (MP4 ou WEBM, sem som, até 15 s e 8 MB).

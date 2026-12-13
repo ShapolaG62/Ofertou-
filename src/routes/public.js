@@ -111,6 +111,13 @@ const fotoOriginal = (id, row) => require('../img-cache').obter(id, async () => 
   if (img.status !== 200 || !IMAGE_TYPES.test(tipo)) throw new Error('não é imagem');
   return { tipo, dados: Buffer.from(img.data) };
 });
+function fotoConfere(tipo, b) {
+  if (!Buffer.isBuffer(b) || b.length < 12) return false;
+  if (tipo === 'image/gif') return b.subarray(0, 4).toString('latin1') === 'GIF8';
+  if (tipo === 'image/avif') return b.subarray(4, 12).toString('latin1').startsWith('ftypavi');
+  const real = require('../imagem-segura').tipoPeloConteudo(b);
+  return ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' })[tipo] === real;
+}
 async function fotoDaOferta(req, res) {
   const id = Number(req.params.id) || 0;
   const row = db.get('SELECT imagem FROM offers WHERE id = ?', id);
@@ -125,7 +132,11 @@ async function fotoDaOferta(req, res) {
   }
   try {
     const foto = await fotoOriginal(id, row);
-    res.setHeader('Content-Type', foto.tipo);
+    // Só entrega se o conteúdo for mesmo a imagem que a loja disse (nada de HTML ou script com cara de foto)
+    const tipo = String(foto.tipo).split(';')[0].trim().toLowerCase();
+    if (!fotoConfere(tipo, foto.dados)) throw new Error('conteúdo não confere');
+    res.setHeader('Content-Type', tipo);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.send(foto.dados);
   } catch {

@@ -26,17 +26,12 @@ function text(v, label, { min = 0, max = 120, required = false } = {}) {
 }
 
 // ── Fotos ────────────────────────────────────────────────────────────────────
-// Confere o tipo pelo conteúdo do arquivo (não pela extensão) e salva com nome aleatório.
-function saveUpload(buffer) {
+// Confere o tipo pelo conteúdo e grava uma imagem NOVA, redesenhada pelo servidor (src/imagem-segura.js):
+// código escondido dentro do arquivo enviado (webshell) não chega ao disco.
+async function saveUpload(buffer) {
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw fail('Arquivo vazio.');
   if (buffer.length > MAX_UPLOAD_BYTES) throw fail('A foto pode ter no máximo 3 MB.');
-  let ext = null;
-  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ext = 'jpg';
-  else if (buffer.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) ext = 'png';
-  else if (buffer.slice(0, 4).toString() === 'RIFF' && buffer.slice(8, 12).toString() === 'WEBP') ext = 'webp';
-  if (!ext) throw fail('Envie fotos em JPG, PNG ou WEBP.');
-  const name = `${crypto.randomBytes(16).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(db.UPLOADS_DIR, name), buffer);
+  const name = await require('./imagem-segura').gravar(buffer, db.UPLOADS_DIR, { maxLado: 2000 });
   return `/uploads/${name}`;
 }
 

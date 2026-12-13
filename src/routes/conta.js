@@ -253,11 +253,11 @@ router.delete('/api/conta/produtos/:id', (req, res) => {
 // Fotos dos anúncios: corpo binário (image/jpeg, image/png ou image/webp), até 3 MB.
 router.post('/api/conta/upload',
   express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: '3mb' }),
-  (req, res) => {
+  async (req, res) => {
     if (req.user.tipo !== 'empresa') return res.status(403).json({ error: 'Somente empresas enviam fotos.' });
     const wait = uploadLimiter.hit(`u:${req.user.id}`);
     if (wait) return res.status(429).json({ error: `Muitas fotos enviadas. Tente de novo em ${wait} min.` });
-    try { res.json({ ok: true, url: anuncios.saveUpload(req.body) }); } catch (err) { sendError(res, err); }
+    try { res.json({ ok: true, url: await anuncios.saveUpload(req.body) }); } catch (err) { sendError(res, err); }
   });
 
 router.get('/api/conta/anuncios/:id', (req, res) => {

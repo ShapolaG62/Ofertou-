@@ -69,6 +69,13 @@ test('páginas públicas, 404 e cabeçalhos de segurança', async () => {
   assert.match(await (await pede('/robots.txt')).text(), /Disallow: \/oferta\//);
   assert.match(await (await pede('/sitemap.xml')).text(), /\/ofertas\/celulares/);
   assert.equal((await pede('/data/ofertas.db')).status, 404, 'o banco não é servido');
+  // Arquivo estranho que apareça na pasta de fotos nunca é entregue (webshell)
+  fs.mkdirSync(path.join(PASTA, 'uploads'), { recursive: true });
+  // (.php não entra aqui: só de pedir, a proteção contra robôs já bloqueia o IP, e os outros testes usam o mesmo IP)
+  fs.writeFileSync(path.join(PASTA, 'uploads', 'x.html'), '<script>alert(1)</script>');
+  fs.writeFileSync(path.join(PASTA, 'uploads', 'x.svg'), '<svg onload="alert(1)"/>');
+  fs.writeFileSync(path.join(PASTA, 'uploads', 'nota.txt'), '<?php system($_GET["c"]); ?>');
+  for (const p of ['/uploads/x.html', '/uploads/x.svg', '/uploads/nota.txt']) assert.equal((await pede(p)).status, 404, p);
 });
 
 test('busca confirmada e listas de mais pesquisados', async () => {

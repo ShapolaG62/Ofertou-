@@ -311,12 +311,16 @@ app.use(express.static(PUBLIC_DIR, {
 }));
 
 // Fotos enviadas pelas empresas: só imagens já verificadas, sem execução de nada.
-app.use('/uploads', express.static(UPLOADS_DIR, {
+// Só nomes no formato que o próprio site gera (aleatório + jpg/png/webp/mp4/webm); qualquer outro arquivo que
+// apareça na pasta (.php, .html, .svg, .js...) responde 404 e nunca é entregue nem executado.
+app.use('/uploads', require('./src/imagem-segura').guardaUploads, express.static(UPLOADS_DIR, {
   index: false,
   dotfiles: 'deny',
+  redirect: false,
   setHeaders: res => {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
   },
 }));
 
@@ -398,6 +402,13 @@ if (process.env.VERCEL) {
     console.log('🚀 OFERTOU! RODANDO');
     console.log(`🌐 Site:   http://localhost:${PORT}`);
     painelAcesso.garantir();
+    // Uma vez só: redesenha as fotos enviadas antes da proteção contra webshell e isola arquivos estranhos
+    if (require('./src/settings').get('uploads_limpos_v1') !== '1') {
+      require('./src/imagem-segura').limparExistentes(UPLOADS_DIR).then(r => {
+        require('./src/settings').set('uploads_limpos_v1', '1');
+        console.log(`[UPLOADS] ${r.redesenhadas} foto(s) redesenhada(s), ${r.quarentena} arquivo(s) isolado(s) em data/quarentena-uploads`);
+      }).catch(e => console.error('[UPLOADS]', e.message));
+    }
     console.log('🔐 Painel: endereço secreto e chave de acesso em data/CHAVE-DO-PAINEL.txt');
     console.log('==================================================\n');
     if (process.env.DISABLE_MINER !== '1') miner.startScheduler();

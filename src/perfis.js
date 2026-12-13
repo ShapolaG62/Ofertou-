@@ -444,6 +444,8 @@ async function salvarImagem(dono, tipo, buffer) {
   const lim = limitesDe(plano(ctx));
   if (tipo === 'capa' && !lim.capa) throw fail('A capa do perfil faz parte dos planos pagos.');
   if (!Buffer.isBuffer(buffer) || buffer.length < 100) throw fail('Envie uma imagem JPG, PNG ou WEBP.');
+  // Tipo pelo conteúdo, sem SVG nem animação, e redesenhada antes de qualquer outra coisa (src/imagem-segura.js)
+  buffer = (await require('./imagem-segura').limpar(buffer, { maxLado: 2400 })).buffer;
   const sharp = require('sharp');
   let img;
   try {
