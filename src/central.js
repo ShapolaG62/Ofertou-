@@ -21,7 +21,7 @@ function areas(req) {
     const cargos = require('./cargos');
     if (cargos.de(`u:${ativo.id}`).permissoes.length) lista.push({ id: 'equipe', nome: 'Equipe', inicio: '/trabalho' });
   }
-  if (admin) lista.push({ id: 'admin', nome: 'Painel admin', inicio: '/admin' });
+  if (admin) lista.push({ id: 'admin', nome: 'Painel admin', inicio: require('./painel-acesso').caminho() });
   return lista;
 }
 

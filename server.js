@@ -85,16 +85,12 @@ app.use((req, res, next) => {
 app.use(require('./src/registro-acesso').middleware);
 app.use(access.guard);
 
-// O painel só abre para quem entrou como "admin". Exceção: antes da senha existir, /admin mostra a criação de senha
-// (aceita apenas no próprio computador do servidor).
+// Painel do administrador: mora num endereço secreto, fora da pasta pública, e cada aparelho precisa da chave de
+// acesso (src/painel-acesso.js). /admin não existe para ninguém; só leva o admin já logado ao endereço secreto.
+const painelAcesso = require('./src/painel-acesso');
+painelAcesso.rotas(app, { PAINEL_DIR: path.join(__dirname, 'painel'), naoEncontrada: paginaNaoEncontrada });
+app.use('/api/admin', painelAcesso.exigirChave); // sem a chave neste aparelho, nenhuma ação do painel roda
 app.use((req, res, next) => {
-  // Painel escondido: para quem não entrou como administrador, /admin (e o código do painel) é uma página que não
-  // existe, igual a qualquer endereço errado. O admin entra pela tela "Entrar" (usuário admin) e depois abre /admin.
-  if (req.method === 'GET' && (/^\/admin(\.html)?\/?$/.test(req.path) || req.path === '/js/admin.js') && auth.hasPassword() && !auth.isLoggedIn(req)) {
-    res.setHeader('Cache-Control', 'no-store');
-    if (req.path === '/js/admin.js') return res.status(404).type('text/plain').send('Não encontrado');
-    return res.status(404).type('html').send(paginaNaoEncontrada());
-  }
   // Tela de postagens: só o admin, os usuários que ele liberou e os clientes da ferramenta.
   if (req.method === 'GET' && /^\/postagens(\.html)?\/?$/.test(req.path) && !postagens.poster(req)) {
     return res.redirect('/conta?voltar=/postagens');
@@ -161,7 +157,7 @@ app.use((req, res, next) => {
   if (!/^ca-pub-\d{10,20}$/.test(client)) return next();
   let nome = req.path === '/' ? 'index.html' : req.path.replace(/^\/+/, '');
   if (!nome.endsWith('.html')) nome += '.html';
-  if (!/^[a-z0-9-]+\.html$/.test(nome) || nome === 'admin.html') return next();
+  if (!/^[a-z0-9-]+\.html$/.test(nome) || nome === 'painel.html') return next();
   const arquivo = path.join(PUBLIC_DIR, nome);
   let st;
   try { st = fs.statSync(arquivo); } catch { return next(); }
@@ -350,7 +346,6 @@ app.use(require('./src/routes/sac')); // SAC: chamados e fila de atendimento
 app.use(require('./src/routes/trabalho')); // Área de trabalho da equipe: Moderação do chat
 app.use(require('./src/routes/loja')); // página profissional das lojas: aparência, catálogos e avaliações // mensagens, pedidos às lojas e contadores de acesso
 
-app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 app.get('/conta', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'conta.html')));
 app.get('/postagens', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'postagens.html')));
 app.get('/cliente', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'cliente.html')));
@@ -402,7 +397,8 @@ if (process.env.VERCEL) {
     console.log('\n==================================================');
     console.log('🚀 OFERTOU! RODANDO');
     console.log(`🌐 Site:   http://localhost:${PORT}`);
-    console.log(`🔐 Painel: http://localhost:${PORT}/admin`);
+    painelAcesso.garantir();
+    console.log('🔐 Painel: endereço secreto e chave de acesso em data/CHAVE-DO-PAINEL.txt');
     console.log('==================================================\n');
     if (process.env.DISABLE_MINER !== '1') miner.startScheduler();
     if (process.env.DISABLE_MINER !== '1') require('./src/rastreio-precos').iniciar(); // confere os preços das ofertas na loja, sem parar

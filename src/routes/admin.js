@@ -29,6 +29,7 @@ router.get('/api/admin/session', (req, res) => {
     needsSetup: !auth.hasPassword(),
     canSetup: !auth.hasPassword() && auth.isLocalRequest(req),
     minPassword: auth.MIN_PASSWORD,
+    chave: require('../painel-acesso').temChave(req),
   });
 });
 
@@ -87,6 +88,18 @@ router.get('/api/admin/2fa', (req, res) => res.json(require('../admin2fa').estad
 router.post('/api/admin/2fa/iniciar', async (req, res) => {
   if (!senhaConfere(req)) return res.status(400).json({ error: 'Senha incorreta.' });
   try { res.json(await require('../admin2fa').iniciar()); } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// Acesso ao painel: endereço secreto e chave de acesso de cada aparelho (src/painel-acesso.js)
+router.get('/api/admin/painel-acesso', (req, res) => res.json({ caminho: require('../painel-acesso').caminho() }));
+router.post('/api/admin/painel-acesso/:acao(nova-chave|novo-endereco)', (req, res) => {
+  const pa = require('../painel-acesso');
+  const travado = auth.checkRateLimit(req.ip);
+  if (travado) return res.status(429).json({ error: `Muitas tentativas. Tente de novo em ${travado} min.` });
+  if (!senhaConfere(req)) { auth.registerFailure(req.ip); return res.status(400).json({ error: 'Senha incorreta.' }); }
+  if (req.params.acao === 'novo-endereco') return res.json({ caminho: pa.novoCaminho() });
+  const chave = pa.novaChave({ arquivo: false });
+  pa.darCookie(req, res); // este aparelho continua liberado; os outros precisam da chave nova
+  res.json({ chave, caminho: pa.caminho() });
 });
 router.post('/api/admin/2fa/confirmar', (req, res) => {
   try {

@@ -2209,6 +2209,23 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
         <div class="table-wrap tabela-rolavel" style="margin-top:10px;max-height:260px"><table><thead><tr><th>Arquivo</th><th>Tamanho</th><th>Feito em</th><th></th></tr></thead><tbody id="bk-lista"></tbody></table></div>
       </div>
       <div class="panel" style="max-width:480px">
+        <h2>Acesso ao painel</h2>
+        <p class="hint">O painel não fica mais em /admin: ele mora num endereço secreto e cada aparelho precisa digitar a chave de acesso (vale 30 dias em cada aparelho).</p>
+        <p class="hint" style="margin-top:6px">Endereço atual: <code id="pa-caminho" style="word-break:break-all">—</code></p>
+        <form id="pa-form" class="grid" style="grid-template-columns:1fr;margin-top:8px">
+          <label class="field">Sua senha <input type="password" maxlength="200" name="senha" autocomplete="current-password" required></label>
+          <div class="actions" style="display:flex;flex-wrap:wrap;gap:8px">
+            <button class="btn" type="submit" value="nova-chave">🔑 Gerar nova chave</button>
+            <button class="btn" type="submit" value="novo-endereco">🔀 Trocar endereço</button>
+          </div>
+        </form>
+        <div id="pa-nova" class="hidden" style="margin-top:12px">
+          <p class="hint"><b>Nova chave de acesso. Anote agora:</b> ela não aparece de novo. Os outros aparelhos vão pedir a chave nova.</p>
+          <pre id="pa-chave" style="background:var(--surface-2);padding:10px;border-radius:10px;font-size:18px;letter-spacing:1px;white-space:pre-wrap;word-break:break-all"></pre>
+          <button class="btn" type="button" id="pa-copiar">Copiar chave</button>
+        </div>
+      </div>
+      <div class="panel" style="max-width:480px">
         <h2>Login em duas etapas</h2>
         <p class="hint" id="f2-status">—</p>
         <form id="f2-form" class="grid" style="grid-template-columns:1fr;margin-top:8px">
@@ -2364,7 +2381,7 @@ GET    /api/wa/colecoes              (?numero=)</pre></details>
 </dialog>
 
 <script src="/js/menu-celular.js?v=20261335"></script>
-<script src="/js/admin.js?v=20261345"></script>
+<script src="/js/admin.js?v=20261346"></script>
 <script src="/js/wa-temas.js?v=20261335"></script>
 <script src="/js/envio-resultados.js?v=20261335"></script>
 <script src="/js/wa-proprio.js?v=20261335"></script>

@@ -12,6 +12,8 @@ async function api(path, opts = {}) {
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
+  // Este aparelho ainda não tem a chave de acesso do painel (ou ela foi trocada): recarrega e o servidor pede a chave
+  if (res.status === 403 && data.precisa_chave) { location.reload(); throw new Error(data.error); }
   if (res.status === 401 && !path.includes('/login') && !path.includes('/password')) { showAuth(); throw new Error(data.error || 'Sessão expirada'); }
   // Painel escondido: sem a sessão de admin, as APIs do painel respondem "não encontrada" → volta para a tela Entrar
   if (res.status === 404 && data.error === 'Rota não encontrada.' && path.startsWith('/api/admin')) {
@@ -65,7 +67,7 @@ $('#login-form').addEventListener('submit', async e => {
 
 // Menu Conta: fecha ao tocar fora
 document.addEventListener('click', e => { const m = $('#top-conta'); if (m?.open && !m.contains(e.target)) m.open = false; });
-$('#logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST' }); location.reload(); });
+$('#logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST' }); location.href = '/'; });
 
 // ── Aplicativo ────────────────────────────────────────────────────────────────
 let STORE_LIST = [], CATEGORIES = [], SETTINGS = {};
@@ -128,7 +130,28 @@ async function f2Carregar() {
   $('#f2-codigo-campo').classList.toggle('hidden', !F2.ativo);
   $('#f2-form').codigo.required = F2.ativo;
 }
-document.querySelector('.tab[data-tab="account"]')?.addEventListener('click', () => f2Carregar().catch(() => {}));
+document.querySelector('.tab[data-tab="account"]')?.addEventListener('click', () => { f2Carregar().catch(() => {}); paCarregar().catch(() => {}); });
+// ── Acesso ao painel (endereço secreto e chave de acesso) ──
+async function paCarregar() {
+  const d = await api('/api/admin/painel-acesso');
+  $('#pa-caminho').textContent = location.origin + d.caminho;
+}
+$('#pa-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const acao = e.submitter?.value === 'novo-endereco' ? 'novo-endereco' : 'nova-chave';
+  if (acao === 'novo-endereco' && !(await OfertouUI.confirmar('Trocar o endereço do painel? O endereço atual deixa de existir e o painel recarrega no novo.'))) return;
+  if (acao === 'nova-chave' && !(await OfertouUI.confirmar('Gerar uma nova chave de acesso? A chave atual deixa de valer em todos os outros aparelhos.'))) return;
+  try {
+    const d = await api('/api/admin/painel-acesso/' + acao, { method: 'POST', body: { senha: f.senha.value } });
+    f.reset();
+    if (acao === 'novo-endereco') { location.replace(d.caminho + '#account'); return; }
+    $('#pa-chave').textContent = d.chave;
+    $('#pa-nova').classList.remove('hidden');
+    globalMsg('Nova chave gerada.');
+  } catch (err) { globalMsg(err.message, false); }
+});
+$('#pa-copiar')?.addEventListener('click', () => { navigator.clipboard?.writeText($('#pa-chave').textContent).then(() => globalMsg('Chave copiada.')); });
 $('#f2-form').addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target;

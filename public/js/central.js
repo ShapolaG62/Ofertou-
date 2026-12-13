@@ -32,7 +32,8 @@
   function secaoDe(u) {
     const p = u.pathname;
     if (/^\/postagens\/?$/.test(p) && !u.searchParams.has('embed') && tem('postagens')) return 'postagens';
-    if (/^\/admin\/?$/.test(p)) return tem('admin') ? 'admin' : null;
+    const adm = areas.find(a => a.id === 'admin')?.inicio;
+    if (/^\/admin\/?$/.test(p) || (adm && (p === adm || p === adm + '/'))) return tem('admin') ? 'admin' : null;
     if (/^\/cliente\/?$/.test(p)) return tem('afiliado') ? 'afiliado' : null;
     if (/^\/(trabalho|moderacao|equipe)\/?$/.test(p)) return tem('equipe') ? 'equipe' : tem('admin') ? 'admin' : null;
     if (/^\/conta\/?$/.test(p)) {

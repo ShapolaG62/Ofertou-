@@ -16,6 +16,20 @@ let proc;
 const pede = (p, opts = {}) => fetch(BASE + p, { redirect: 'manual', ...opts });
 const json = (p, body, cookie) => pede(p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
 const cookieDe = r => (r.headers.get('set-cookie') || '').split(';')[0];
+// Painel: endereço secreto e chave de acesso que o servidor gravou no arquivo da pasta de dados
+let ACESSO = null;
+function acessoPainel() {
+  if (!ACESSO) {
+    const t = fs.readFileSync(path.join(PASTA, 'CHAVE-DO-PAINEL.txt'), 'utf8');
+    ACESSO = { caminho: t.match(/Endereço do painel: (\S+)/)[1], chave: t.match(/Chave de acesso:\s+(\S+)/)[1] };
+  }
+  return ACESSO;
+}
+const digitarChave = (cookie, chave) => pede(acessoPainel().caminho + '/chave', {
+  method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookie }, body: 'chave=' + encodeURIComponent(chave),
+});
+// Sessão de admin + chave do painel digitada neste "aparelho"
+const comChave = async admin => `${admin}; ${cookieDe(await digitarChave(admin, acessoPainel().chave))}`;
 
 test.before(async () => {
   proc = spawn(process.execPath, ['server.js'], {
@@ -27,7 +41,7 @@ test.before(async () => {
     try {
       if ((await pede('/healthz')).ok) {
         // O banco novo vem com o site fechado para quem não tem login: abre, como está no ar
-        const c = cookieDe(await json('/api/admin/login', { password: SENHA }));
+        const c = await comChave(cookieDe(await json('/api/admin/login', { password: SENHA })));
         await pede('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: c }, body: JSON.stringify({ exigir_login: '0' }) });
         return;
       }
@@ -84,6 +98,72 @@ test('visitante: sessão sem erro e áreas fechadas', async () => {
   assert.ok(!/admin|\/api\//.test(robots), 'o robots.txt não aponta o painel');
 });
 
+test('painel: endereço secreto, chave de acesso por aparelho e /admin inexistente', async () => {
+  const { caminho, chave } = acessoPainel();
+  assert.match(caminho, /^\/[A-Za-z0-9_-]{16,}$/);
+  assert.ok(!/admin/i.test(caminho));
+  // Visitante: nada no endereço secreto
+  for (const p of [caminho, caminho + '/painel.js', '/admin', '/admin.html', '/js/admin.js']) assert.equal((await pede(p)).status, 404, p);
+  assert.equal((await digitarChave('', chave)).status, 404, 'sem login a tela da chave nem existe');
+
+  const admin = cookieDe(await json('/api/admin/login', { password: SENHA }));
+  const com = h => ({ headers: { Cookie: admin, ...h } });
+  // /admin só leva o admin logado ao endereço secreto
+  const atalho = await pede('/admin?x=1', com());
+  assert.equal(atalho.status, 302);
+  assert.equal(atalho.headers.get('location'), caminho + '?x=1');
+  // Logado, mas sem a chave neste aparelho: só a tela da chave, nada do painel
+  const tela = await pede(caminho, com());
+  assert.equal(tela.status, 200);
+  const html = await tela.text();
+  assert.match(html, /Chave de acesso/);
+  assert.ok(!/data-tab=|\/api\/admin/.test(html), 'a tela da chave não mostra nada do painel');
+  assert.equal(tela.headers.get('referrer-policy'), 'no-referrer');
+  assert.match(tela.headers.get('x-robots-tag'), /noindex/);
+  assert.ok(!/api\(/.test(await (await pede(caminho + '/painel.js', com())).text()), 'sem a chave, nem o código do painel');
+  const semChave = await pede('/api/admin/dashboard', com());
+  assert.equal(semChave.status, 403);
+  assert.equal((await semChave.json()).precisa_chave, true);
+  assert.equal((await (await pede('/api/admin/session', com())).json()).chave, false);
+  // Chave errada e cookie falsificado não entram
+  assert.equal((await digitarChave(admin, 'AAAA-BBBB-CCCC-DDDD-EEEE')).status, 401);
+  const falso = `${admin}; gp_pk=v1.${Date.now() + 9e8}.${'a'.repeat(64)}`;
+  assert.equal((await pede('/api/admin/dashboard', { headers: { Cookie: falso } })).status, 403);
+  // Chave certa (com espaço e minúsculas, como alguém digitaria): o painel abre
+  const ok = await digitarChave(admin, ' ' + chave.toLowerCase().replace(/-/g, ' ') + ' ');
+  assert.equal(ok.status, 303);
+  assert.match(ok.headers.get('set-cookie'), /^gp_pk=v1\.\d+\.[a-f0-9]{64};.*HttpOnly/);
+  const liberado = `${admin}; ${cookieDe(ok)}`;
+  const painel = await pede(caminho, { headers: { Cookie: liberado } });
+  const ph = await painel.text();
+  assert.match(ph, /data-tab="account"/);
+  assert.ok(ph.includes(caminho + '/painel.js?v='), 'o código do painel vem do endereço secreto');
+  assert.ok(!ph.includes('<!--'), 'sem comentários no HTML');
+  assert.equal(painel.headers.get('cache-control'), 'no-store');
+  const js = await pede(caminho + '/painel.js', { headers: { Cookie: liberado } });
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get('content-type'), /javascript/);
+  assert.equal((await pede('/api/admin/dashboard', { headers: { Cookie: liberado } })).status, 200);
+  // Aberto direto na barra de endereço: vai para a central
+  const doc = await pede(caminho, { headers: { Cookie: liberado, 'Sec-Fetch-Dest': 'document' } });
+  assert.equal(doc.status, 302);
+  assert.equal(doc.headers.get('location'), '/central?p=' + encodeURIComponent(caminho));
+  // A central aponta para o endereço secreto
+  const areas = (await (await pede('/api/central', { headers: { Cookie: liberado } })).json()).areas;
+  assert.equal(areas.find(a => a.id === 'admin').inicio, caminho);
+  // Chave nova pelo painel: este aparelho continua; o cookie antigo (outros aparelhos) deixa de valer
+  assert.equal((await json('/api/admin/painel-acesso/nova-chave', { senha: 'errada' }, liberado)).status, 400);
+  const nova = await json('/api/admin/painel-acesso/nova-chave', { senha: SENHA }, liberado);
+  assert.equal(nova.status, 200);
+  const dn = await nova.json();
+  assert.match(dn.chave, /^([A-Z2-9]{4}-){4}[A-Z2-9]{4}$/);
+  assert.notEqual(dn.chave, chave);
+  assert.equal((await pede('/api/admin/dashboard', { headers: { Cookie: liberado } })).status, 403, 'o cookie antigo caiu');
+  assert.equal((await pede('/api/admin/dashboard', { headers: { Cookie: `${admin}; ${cookieDe(nova)}` } })).status, 200);
+  assert.ok(!fs.existsSync(path.join(PASTA, 'CHAVE-DO-PAINEL.txt')), 'a chave gerada na tela não fica gravada em arquivo');
+  ACESSO.chave = dn.chave;
+});
+
 test('login em duas etapas nas duas portas de entrada', async () => {
   // Gera o código como o app do celular faria (sem abrir o banco temporário do servidor neste processo)
   const crypto = require('crypto');
@@ -101,7 +181,7 @@ test('login em duas etapas nas duas portas de entrada', async () => {
   };
   const r0 = await json('/api/admin/login', { password: SENHA });
   assert.equal(r0.status, 200);
-  const admin = cookieDe(r0);
+  const admin = await comChave(cookieDe(r0));
   assert.deepEqual(await (await pede('/api/sessao', { headers: { Cookie: admin } })).json(), { logado: true });
 
   assert.equal((await json('/api/admin/2fa/iniciar', { senha: 'errada' }, admin)).status, 400);
@@ -159,7 +239,7 @@ test('API própria de WhatsApp: sem login ou sem a chave, nada abre', async () =
 });
 
 test('extensão do Chrome: busca do Mercado Livre pela chave, com página grande', async () => {
-  const c = cookieDe(await json('/api/admin/login', { password: SENHA }));
+  const c = await comChave(cookieDe(await json('/api/admin/login', { password: SENHA })));
   const { chave } = await (await pede('/api/admin/extensao/leitor', { headers: { Cookie: c } })).json();
   assert.ok(chave);
   assert.equal((await pede('/api/extensao/ml-buscas', { headers: { 'X-Ofertou-Chave': 'errada' } })).status, 401);

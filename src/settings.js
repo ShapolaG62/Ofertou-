@@ -258,7 +258,7 @@ for (const [marca, termos] of TERMOS_NOVOS) {
 
 // Chaves, tokens e senhas ficam cifrados no banco (src/cofre.js); quem lê pelo get/getAll recebe o valor aberto.
 const cofre = require('./cofre');
-const CIFRADAS = new Set([...SECRET_KEYS, 'admin_2fa_secret', 'admin_2fa_pendente', 'admin_2fa_codigos', 'extensao_leitor_chave']);
+const CIFRADAS = new Set([...SECRET_KEYS, 'admin_2fa_secret', 'admin_2fa_pendente', 'admin_2fa_codigos', 'extensao_leitor_chave', 'painel_chave_hash', 'painel_segredo', 'painel_caminho']);
 const abrir = (key, value) => (CIFRADAS.has(key) ? cofre.abrir(value) : value);
 
 function getAll() {
