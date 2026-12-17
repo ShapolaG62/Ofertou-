@@ -115,7 +115,9 @@ test('painel: endereço secreto, chave de acesso por aparelho e /admin inexisten
   // Volta da extensão (vinda do Mercado Livre): o navegador não manda o cookie Strict; a página recarrega uma vez
   const deFora = await pede('/admin?ml-importar=1', { headers: { 'Sec-Fetch-Site': 'cross-site', 'Sec-Fetch-Dest': 'document' } });
   assert.equal(deFora.status, 404);
-  assert.match(await deFora.text(), /location\.replace\(location\.href\)/);
+  const ponte = await deFora.text();
+  assert.match(ponte, /location\.replace/);
+  assert.match(ponte, /searchParams\.set\("volta"/, 'o endereço precisa mudar: com #mining, repetir o mesmo não recarrega (tela branca)');
   assert.doesNotMatch(await (await pede('/admin', { headers: { 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'document' } })).text(), /location\.replace/, 'do próprio site: só a página inexistente');
 
   const admin = cookieDe(await json('/api/admin/login', { password: SENHA }));

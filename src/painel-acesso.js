@@ -190,10 +190,11 @@ function rotas(app, { PAINEL_DIR, naoEncontrada }) {
       if (!podeVer) {
         // Vindo de outro site (a extensão volta do Mercado Livre para /admin): o navegador não manda o cookie da
         // sessão (SameSite=Strict) nessa ida. Responde "não encontrada" com um recarregar: a segunda ida já é do
-        // próprio site, com o cookie. Robôs e quem não é admin continuam vendo só a página inexistente.
+        // próprio site, com o cookie. O ?volta= muda o endereço de propósito: com # no fim (#mining), abrir o mesmo
+        // endereço só rolaria a página, sem pedir nada ao servidor, e a tela ficaria branca para sempre. Robôs e quem não é admin continuam vendo só a página inexistente.
         if (req.headers['sec-fetch-site'] === 'cross-site' && req.headers['sec-fetch-dest'] === 'document') {
           res.setHeader('Cache-Control', 'no-store');
-          return res.status(404).type('html').send('<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Ofertou!</title><script>location.replace(location.href)</script>');
+          return res.status(404).type('html').send('<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Ofertou!</title><script>var u=new URL(location.href);u.searchParams.set("volta",Date.now());location.replace(u.href)</script>');
         }
         return html404(res);
       }
