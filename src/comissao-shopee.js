@@ -15,7 +15,7 @@ let timer = null;
 function proxima() {
   const active = offers.activeClause();
   return db.get(
-    `SELECT o.id, o.store_product_id FROM offers o
+    `SELECT o.id, o.store_product_id FROM offers o INDEXED BY idx_offers_sem_comissao
      WHERE o.store_id = 'shopee' AND o.comissao_pct IS NULL AND ${active.sql}
      ORDER BY o.last_seen_at DESC LIMIT 1`, ...active.params);
 }
@@ -51,4 +51,4 @@ function iniciar() {
   timer = setTimeout(rodar, 90 * 1000);
 }
 
-module.exports = { iniciar, passo };
+module.exports = { proxima, iniciar, passo };

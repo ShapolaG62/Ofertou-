@@ -208,10 +208,13 @@ function incrementar(dono, chave, n = 1) {
 let TOTAIS = { at: 0, v: null };
 function totaisSite() {
   if (TOTAIS.v && Date.now() - TOTAIS.at < 5 * 60 * 1000) return TOTAIS.v;
-  const r = db.get(`SELECT MIN(created_at) desde,
-      COALESCE(SUM(CASE WHEN loja_id IS NULL THEN link_clicks END), 0) cliques_lojas,
-      COUNT(loja_id) anuncios, COALESCE(SUM(CASE WHEN loja_id IS NOT NULL THEN link_clicks END), 0) cliques_anuncios
-    FROM offers`);
+  // Cada número pelo seu índice: somar a tabela inteira levava ~1 s na VPS
+  const lojas = db.get('SELECT COUNT(*) anuncios, COALESCE(SUM(link_clicks), 0) cliques_anuncios FROM offers WHERE loja_id > 0'); // "> 0": assim usa o índice
+  const r = {
+    desde: db.get('SELECT MIN(created_at) desde FROM offers').desde,
+    cliques_lojas: db.get('SELECT COALESCE(SUM(link_clicks), 0) n FROM offers WHERE link_clicks > 0').n - lojas.cliques_anuncios,
+    ...lojas,
+  };
   TOTAIS = { at: Date.now(), v: r };
   return r;
 }

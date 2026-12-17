@@ -56,3 +56,33 @@ test('os sorteios do painel mantêm todas as ofertas, uma vez cada', async () =>
   assert.equal(todas('abc').length, total);
   assert.deepEqual(todas('abc'), todas('xyz'));
 });
+
+test('a comissão da Shopee acha a próxima oferta pelo índice', () => {
+  const shopee = require('../src/comissao-shopee');
+  assert.equal(shopee.proxima(), undefined);
+  const id = Number(db.run(`INSERT INTO offers (store_id, store_product_id, plataforma, produto, preco_atual, preco_anterior, desconto_pct, original_url)
+    VALUES ('shopee', '1.2', 'Shopee', 'Caneca', 10, 20, 50, 'https://shopee.com.br/p')`).lastInsertRowid);
+  assert.equal(shopee.proxima().id, id);
+});
+
+test('diagnóstico: aponta a função do site que segurou o servidor', async () => {
+  const s = new (require('inspector').Session)();
+  s.connect();
+  const pedir = (m, p) => new Promise((ok, erro) => s.post(m, p, (e, r) => (e ? erro(e) : ok(r))));
+  await pedir('Profiler.enable');
+  await pedir('Profiler.start');
+  await new Promise(r => setTimeout(r, 50));
+  (function travaDeTeste() { const fim = Date.now() + 250; while (Date.now() < fim); })();
+  await new Promise(r => setTimeout(r, 50));
+  const { ms, funcoes } = require('../src/diagnostico').maiorTrecho((await pedir('Profiler.stop')).profile);
+  s.disconnect();
+  assert.ok(ms >= 200, `${ms}`);
+  assert.ok(funcoes.some(([n]) => n.startsWith('travaDeTeste (test/velocidade.test.js')), JSON.stringify(funcoes));
+});
+
+test('Amazon: só lê os produtos com preço riscado', () => {
+  const cartao = (asin, riscado) => `<div data-asin="${asin}" data-component-type="s-search-result"><h2>Produto ${asin}</h2>
+    <span class="a-price"><span class="a-offscreen">R$ 50,00</span></span>${riscado ? '<span class="a-price a-text-price"><span class="a-offscreen">R$ 100,00</span></span>' : ''}<img class="s-image" src="https://x/${asin}.jpg"></div>`;
+  const deals = require('../src/stores/amazon')._parse(`<html><script>var a = 1;</script>${cartao('B000000001', true)}${cartao('B000000002', false)}${cartao('B000000003', true)}<footer></footer></html>`);
+  assert.deepEqual(deals.map(d => [d.store_product_id, d.preco_atual, d.preco_anterior]), [['B000000001', 50, 100], ['B000000003', 50, 100]]);
+});

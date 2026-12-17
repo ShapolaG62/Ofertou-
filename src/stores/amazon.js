@@ -5,9 +5,28 @@ const { http, parseBRL } = require('../util');
 
 const BASE = 'https://www.amazon.com.br';
 
+// A página da busca tem ~2 MB: lida inteira de uma vez, parava o site por até 1 s na VPS. Então ela é cortada em
+// produtos, só os que têm preço riscado são lidos, e o site atende os visitantes entre um e outro.
+const MARCA = 'data-component-type="s-search-result"';
+const TAMANHO_MAX = 120000; // o último produto vem seguido do resto da página
+function* produtosDaPagina(html) {
+  const inicios = [];
+  for (let i = html.indexOf(MARCA); i >= 0; i = html.indexOf(MARCA, i + MARCA.length)) inicios.push(html.lastIndexOf('<', i));
+  for (const [n, ini] of inicios.entries()) {
+    const pedaco = html.slice(ini, Math.min(inicios[n + 1] ?? html.length, ini + TAMANHO_MAX));
+    if (pedaco.includes('a-text-price')) yield lerCartao(pedaco);
+  }
+}
 function parse(html) {
-  // Scripts e estilos são a maior parte da página e não têm oferta: sem eles a leitura não segura o site
-  const $ = cheerio.load(String(html).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ''));
+  return [...produtosDaPagina(String(html))].flat();
+}
+async function parseEmPartes(html) {
+  const deals = [];
+  for (const d of produtosDaPagina(html)) { deals.push(...d); await new Promise(r => setImmediate(r)); }
+  return deals;
+}
+function lerCartao(html) {
+  const $ = cheerio.load(html);
   const deals = [];
   $('[data-component-type="s-search-result"][data-asin]').each((_, el) => {
     const card = $(el);
@@ -46,7 +65,7 @@ async function search(query) {
     return { status: 'blocked', message: 'A Amazon pediu verificação anti-robô para este IP. Reduza a frequência da mineração ou use a API oficial de associados.', deals: [] };
   }
   if (res.status >= 400) return { status: 'error', message: `HTTP ${res.status}`, deals: [] };
-  return { status: 'ok', deals: parse(html) };
+  return { status: 'ok', deals: await parseEmPartes(html) };
 }
 
 // Página de ofertas (/gp/goldbox): os produtos vêm em JSON na própria página. Só a oferta do tipo LIGHTNING_DEAL é relâmpago.
@@ -116,6 +135,7 @@ async function lerProduto(asin) {
 }
 
 module.exports = {
+  _parse: parse,
   lerProduto,
   radar,
   parseOfertas,

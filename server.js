@@ -445,6 +445,7 @@ if (process.env.VERCEL) {
     imgCache.limpar(); setInterval(() => imgCache.limpar(), 3600 * 1000);
     // Servidor travado (código pesado segurando os outros pedidos): avisa na janela do site
     const { monitorEventLoopDelay } = require('perf_hooks');
+    require('./src/diagnostico').iniciar().catch(err => console.error('[DIAGNÓSTICO]', err.message));
     const atraso = monitorEventLoopDelay({ resolution: 20 }); atraso.enable();
     setInterval(() => {
       const ms = atraso.max / 1e6;
