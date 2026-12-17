@@ -76,12 +76,12 @@ function encerrar(id) {
   db.run(`UPDATE offers SET last_seen_at = datetime('now', '-30 days') WHERE id = ? AND fonte = 'auto'`, id);
 }
 function varrer() {
-  let saiu = 0;
+  const sairam = [];
   for (const o of db.all(`SELECT id, relampago_tipo FROM offers WHERE relampago_fim IS NOT NULL AND relampago_fim <= ?`, agora())) {
-    if (o.relampago_tipo === 'loja') { encerrar(o.id); saiu++; } else limpar(o.id);
+    if (o.relampago_tipo === 'loja') { encerrar(o.id); sairam.push(o.id); } else limpar(o.id);
   }
-  if (saiu) require('./busca-ofertas').atualizar().catch(() => {}); // sai do site agora, sem esperar a próxima montagem
-  return saiu;
+  if (sairam.length) require('./busca-ofertas').esquecer(sairam); // sai do site agora, sem refazer a lista inteira
+  return sairam.length;
 }
 
 const estaAtiva = id => Boolean(db.get('SELECT 1 FROM offers WHERE id = ? AND relampago_fim > ?', id, agora()));
@@ -207,7 +207,7 @@ async function rodarLoja(store, ritmo, s) {
     gravar(r.deals);
     if (i < passos.length - 1) await espera(2500);
   }
-  if (lidas) require('./busca-ofertas').atualizar().catch(() => {}); // aparece no site sem esperar a próxima montagem
+  if (lidas) require('./busca-ofertas').atualizar({ semPressa: true }).catch(() => {}); // aparece no site em até 3 minutos
   // Bloqueio: não insiste, espera 2 horas
   situacao.set(store.id, { ...st, status, mensagem, em: Date.now(), lidas, relampagos, proxima: Date.now() + (status === 'blocked' ? 120 : ritmo.min) * 60000 });
 }

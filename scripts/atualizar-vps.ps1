@@ -83,7 +83,9 @@ Write-Host "   Backup em: $backup"
 
 # 3. Copiar o código novo (sem tocar nos dados)
 Passo 'Copiando os arquivos novos...'
-robocopy $novo.FullName $Pasta /E /NFL /NDL /NJH /NJS /NP /XD data node_modules .git .claude /XF .env senha.txt | Out-Null
+# Pastas que só servem para desenvolver (vídeos, app do celular, protótipos, testes) não vão para a VPS
+$soNoPc = 'video', 'mobile', 'prototipo-referencia', 'prototipo-modelo1', 'test' | ForEach-Object { Join-Path $novo.FullName $_ }
+robocopy $novo.FullName $Pasta /E /NFL /NDL /NJH /NJS /NP /XD data node_modules .git .claude $soNoPc /XF .env senha.txt | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Falha ao copiar os arquivos (robocopy $LASTEXITCODE). O backup do banco está em $backup." }
 
 # 4. Bibliotecas
@@ -98,7 +100,7 @@ Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 # 5. Ligar de novo
 if ($SemReiniciar) { Passo 'Pronto (sem reiniciar, como pedido).'; exit 0 }
 Passo 'Ligando o site...'
-if ($usaPm2) { pm2 restart ofertas-do-gp --update-env | Out-Null; pm2 save | Out-Null }
+if ($usaPm2) { pm2 restart ofertas-do-gp --update-env --max-memory-restart 2G | Out-Null; pm2 save | Out-Null }
 else { Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'start.bat' -WorkingDirectory $Pasta }
 Start-Sleep -Seconds 6
 try {

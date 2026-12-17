@@ -35,13 +35,14 @@ function contar(loja, campo) {
     ON CONFLICT(dia, loja) DO UPDATE SET conferidas = conferidas + 1, ${campo} = ${campo} + 1`, hoje(), loja);
 }
 
-// Próxima oferta da loja: está no site e é a que está há mais tempo sem conferir (nunca conferida primeiro)
+// Próxima oferta da loja: está no site e é a que está há mais tempo sem conferir (nunca conferida primeiro: NULL vem antes).
+// A ordem é a do índice idx_offers_fila (src/db.js): mudar uma sem a outra volta a travar o site.
 function proxima(loja) {
   const horas = settings.getNumber('offer_max_age_hours', 24);
   return db.get(`SELECT * FROM offers WHERE store_id = ? AND fonte = 'auto' AND oculto = 0
       AND last_seen_at >= datetime('now', ?)
       AND (conferido_em IS NULL OR conferido_em < datetime('now', ?))
-    ORDER BY conferido_em IS NOT NULL, conferido_em, link_clicks DESC LIMIT 1`, loja, `-${horas} hours`, `-${RECONFERIR_HORAS} hours`);
+    ORDER BY conferido_em, link_clicks DESC LIMIT 1`, loja, `-${horas} hours`, `-${RECONFERIR_HORAS} hours`);
 }
 
 const comLimite = p => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(() => r(null), LIMITE_MS); })]).finally(() => clearTimeout(t)); };
@@ -109,7 +110,7 @@ function iniciar() {
   setInterval(() => {
     if (!mudouAlgo) return;
     mudouAlgo = false;
-    try { require('./busca-ofertas').atualizar().catch(() => {}); } catch { /* sem cache */ }
+    try { require('./busca-ofertas').atualizar({ semPressa: true }).catch(() => {}); } catch { /* sem cache */ }
   }, 5 * 60000).unref();
   log('ligado');
 }

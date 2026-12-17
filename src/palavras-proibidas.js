@@ -59,6 +59,27 @@ function aplicar() {
   });
 }
 
+// Ao ligar o site: a mesma conferência em partes, deixando o servidor atender entre uma e outra (de uma vez, ~1,5 s parado)
+async function aplicarAosPoucos() {
+  const regex = expressao();
+  const maior = db.get('SELECT MAX(id) AS m FROM offers').m || 0;
+  let mudou = 0;
+  for (let de = 0; de < maior; de += 2000) {
+    db.transaction(() => {
+      for (const o of db.all(`SELECT id, produto, oculto FROM offers WHERE id > ? AND id <= ?
+          AND ((fonte = 'auto' AND oculto = 0) OR (oculto_palavra = 1 AND oculto = 1))`, de, de + 2000)) {
+        const cai = Boolean(regex && regex.test(normalizar(o.produto)));
+        if (cai === Boolean(o.oculto)) continue;
+        db.run('UPDATE offers SET oculto = ?, oculto_palavra = ? WHERE id = ?', cai ? 1 : 0, cai ? 1 : 0, o.id);
+        mudou++;
+      }
+    });
+    await new Promise(r => setTimeout(r, 5));
+    if (expressao() !== regex) return mudou; // o dono mudou a lista no meio: a mudança já conferiu tudo
+  }
+  return mudou;
+}
+
 const foraDoAr = () => db.get('SELECT COUNT(*) AS n FROM offers WHERE oculto_palavra = 1 AND oculto = 1').n;
 const estado = () => ({ palavras: listar(), fora_do_ar: foraDoAr() });
 
@@ -94,4 +115,4 @@ function remover(palavra) {
   return gravar(fica);
 }
 
-module.exports = { CHAVE, bloqueia, aplicar, estado, listar, adicionar, remover, normalizar };
+module.exports = { CHAVE, bloqueia, aplicar, aplicarAosPoucos, estado, listar, adicionar, remover, normalizar };

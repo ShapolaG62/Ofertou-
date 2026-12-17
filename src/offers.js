@@ -132,7 +132,10 @@ function listActive(limit = 2000, lojaId = null) {
   );
 }
 
+// Guardado por 1 minuto: conta a tabela inteira
+let STATS = { em: 0, v: null };
 function stats() {
+  if (STATS.v && Date.now() - STATS.em < 60000) return STATS.v;
   const active = activeClause();
   const row = db.get(
     `SELECT COUNT(*) AS offer_count,
@@ -142,12 +145,14 @@ function stats() {
      FROM offers o WHERE ${active.sql}`,
     ...active.params
   );
-  return {
+  const v = {
     offer_count: row.offer_count || 0,
     offers_today: row.offers_today || 0,
     diamonds: row.diamonds || 0,
     stores: row.stores || 0,
   };
+  STATS = { em: Date.now(), v };
+  return v;
 }
 
 function isActive(id) {

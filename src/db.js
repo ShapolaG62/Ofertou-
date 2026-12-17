@@ -51,6 +51,9 @@ db.exec(`
   -- WAL + NORMAL: o banco não se corrompe nem se o programa cair; só uma queda de energia pode perder as últimas
   -- gravações. Com FULL, cada oferta gravada esperava o disco (~2 ms), e a mineração travava o site por segundos.
   PRAGMA synchronous = NORMAL;
+  -- 64 MB do banco na memória (o padrão são 2 MB: com 160 mil ofertas, quase toda consulta ia ao disco)
+  PRAGMA cache_size = -65536;
+  PRAGMA temp_store = MEMORY;
 
   CREATE TABLE IF NOT EXISTS offers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -167,7 +170,12 @@ if (!offerColumns.includes('avaliacao')) db.exec('ALTER TABLE offers ADD COLUMN 
 // Rastreio de preços: quando o preço foi conferido na loja pela última vez, e quando a oferta saiu por ter acabado a promoção
 if (!offerColumns.includes('conferido_em')) db.exec('ALTER TABLE offers ADD COLUMN conferido_em TEXT');
 if (!offerColumns.includes('retirada_em')) db.exec('ALTER TABLE offers ADD COLUMN retirada_em TEXT');
-db.exec('CREATE INDEX IF NOT EXISTS idx_offers_conferir ON offers (store_id, conferido_em) WHERE fonte = \'auto\'');
+// Fila do rastreio de preços, na ordem exata em que ele pede: sem este índice, cada conferência (uma a cada ~1 s)
+// percorria e ordenava todas as ofertas da loja e travava o site por até meio segundo.
+if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'idx_offers_fila'").get()) {
+  db.exec(`DROP INDEX IF EXISTS idx_offers_conferir;
+    CREATE INDEX idx_offers_fila ON offers (store_id, conferido_em, link_clicks DESC, last_seen_at) WHERE fonte = 'auto' AND oculto = 0;`);
+}
 if (!offerColumns.includes('loja_id')) {
   db.exec('ALTER TABLE offers ADD COLUMN loja_id INTEGER REFERENCES lojas(id) ON DELETE CASCADE');
 }
@@ -447,7 +455,27 @@ function preparada(sql) {
 }
 const all = (sql, ...params) => preparada(sql).all(...params);
 const get = (sql, ...params) => preparada(sql).get(...params);
-const run = (sql, ...params) => preparada(sql).run(...params);
+// Conta as gravações que mudam as ofertas mostradas no site: a lista em memória sabe se precisa ser refeita sem ler a
+// tabela inteira. Cliques e a hora da conferência não contam (não mudam o que aparece).
+let versao = 0;
+const mudaOfertas = new Map();
+function mexeNasOfertas(sql) {
+  let m = mudaOfertas.get(sql);
+  if (m === undefined) {
+    if (mudaOfertas.size >= 800) mudaOfertas.clear();
+    m = /\b(?:INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+offers\b/i.test(sql)
+      && !/^\s*UPDATE\s+offers\s+SET\s+(?:link_clicks|conferido_em)\s*=[^,]*(?:\([^)]*\))?\s*WHERE/i.test(sql);
+    mudaOfertas.set(sql, m);
+  }
+  return m;
+}
+function run(sql, ...params) {
+  const r = preparada(sql).run(...params);
+  if (r.changes && mexeNasOfertas(sql)) versao++;
+  return r;
+}
+// data_version muda quando outro programa (ex.: npm run mine) grava no mesmo banco
+const versaoOfertas = () => `${versao}|${get('PRAGMA data_version').data_version}`;
 
 function transaction(fn) {
   db.exec('BEGIN');
@@ -461,4 +489,4 @@ function transaction(fn) {
   }
 }
 
-module.exports = { db, all, get, run, transaction, DB_PATH, UPLOADS_DIR };
+module.exports = { versaoOfertas, db, all, get, run, transaction, DB_PATH, UPLOADS_DIR };

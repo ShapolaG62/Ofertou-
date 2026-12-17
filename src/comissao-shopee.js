@@ -6,6 +6,9 @@ const settings = require('./settings');
 const offers = require('./offers');
 const shopee = require('./stores/shopee');
 
+// Só as que faltam preencher, das mais novas para as mais antigas: a consulta roda a cada 3 s
+db.db.exec(`CREATE INDEX IF NOT EXISTS idx_offers_sem_comissao ON offers (last_seen_at) WHERE store_id = 'shopee' AND comissao_pct IS NULL`);
+
 const PAUSA_MS = 3000;
 let timer = null;
 

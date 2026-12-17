@@ -29,13 +29,17 @@ const LOJAS = { mercadolivre: 'Mercado Livre', amazon: 'Amazon', shopee: 'Shopee
 const slugOferta = o => `${slug(o.produto).slice(0, 80)}-${o.id}`;
 
 // Tipos de produto no ar por categoria (só os com ofertas suficientes viram página)
+let TIPOS = { de: null, t: {} }; // contados uma vez por lista
 function tiposNoAr() {
+  const lista = busca.ativas();
+  if (TIPOS.de === lista) return TIPOS.t;
   const t = {};
-  for (const o of busca.ativas()) {
+  for (const o of lista) {
     if (!NOMES[o.categoria] || !o.subcategoria || o.subcategoria === 'Outros') continue;
     const m = t[o.categoria] || (t[o.categoria] = {});
     m[o.subcategoria] = (m[o.subcategoria] || 0) + 1;
   }
+  TIPOS = { de: lista, t };
   return t;
 }
 
@@ -167,7 +171,7 @@ function enderecos() {
     for (const [nome, n] of Object.entries(tipos)) if (n >= 10) urls.push({ p: `/ofertas/${slugCat(cat)}/${slug(nome)}`, pri: '0.6' });
   }
   for (const m of MARCAS) {
-    if (busca.buscar({ q: m, por: 1 }, { comissao: false }).total >= 10) urls.push({ p: `/ofertas/marca/${slug(m)}`, pri: '0.6' });
+    if (busca.temAoMenos(m, 10)) urls.push({ p: `/ofertas/marca/${slug(m)}`, pri: '0.6' });
   }
   return urls;
 }
