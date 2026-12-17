@@ -169,6 +169,7 @@ async function montar() {
   const vistos = new Set();
   const chaveProduto = t => String(t).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 5).join(' ');
   for (const t of TIPOS) {
+    await new Promise(r => setTimeout(r, 5)); // um tipo por vez: o site atende entre um e outro
     // Ofertas no ar do tipo (lista em memória), maior desconto primeiro; a foto vem do banco só para as escolhidas
     const melhores = ativas().filter(o => o.desconto_pct >= 8 && o.desconto_pct <= 75 && t.where(o))
       .sort((a, b) => b.desconto_pct - a.desconto_pct).slice(0, 300); // sobra para as fotos que não servem (ex.: do ML)

@@ -218,17 +218,16 @@ function reclassifyOne(id) {
 }
 
 // Reaplica as regras de categoria e tipo de produto (rodado ao iniciar, para valer também para ofertas antigas).
-// Grava só as que mudaram e roda em partes de 3 mil, deixando o servidor atender entre uma parte e outra
-// (antes regravava todas as ofertas de uma vez, antes de o site ligar: ~4 s parado a cada reinício).
+// Lê e confere poucas por vez, com descanso entre as partes: o site atende normalmente enquanto isso.
 function reclassifyAll() {
-  const rows = db.all('SELECT id, produto, categoria, subcategoria, fonte FROM offers');
-  let i = 0, mudadas = 0;
+  let ultimo = 0, mudadas = 0;
   return new Promise(resolve => {
     const parte = () => {
-      const fim = Math.min(i + 3000, rows.length);
+      const rows = db.all('SELECT id, produto, categoria, subcategoria, fonte FROM offers WHERE id > ? ORDER BY id LIMIT 150', ultimo);
+      if (!rows.length) return resolve(mudadas);
+      ultimo = rows[rows.length - 1].id;
       db.transaction(() => {
-        for (; i < fim; i++) {
-          const r = rows[i];
+        for (const r of rows) {
           const categoria = r.fonte === 'auto' || r.fonte === 'feed' ? classifyCategory(r.produto, r.categoria) : r.categoria;
           const sub = classifySubcategory(r.produto, categoria);
           if (categoria === r.categoria && sub === r.subcategoria) continue;
@@ -236,7 +235,7 @@ function reclassifyAll() {
           mudadas++;
         }
       });
-      if (i < rows.length) setImmediate(parte); else resolve(mudadas);
+      setTimeout(parte, 5);
     };
     parte();
   });

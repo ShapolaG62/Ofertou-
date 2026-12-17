@@ -162,6 +162,7 @@ async function despacharDono(cid, suspeitas) {
 async function despachar() {
   if (!db.get('SELECT 1 FROM offers WHERE relampago_fim > ? LIMIT 1', agora())
     && !db.get(`SELECT 1 FROM post_queue WHERE status = 'pendente' AND prioridade = 1 LIMIT 1`)) return;
+  await require('./busca-ofertas').pronta(); // servidor acabou de ligar: pedir a lista agora montaria tudo de uma vez e travava o site
   let suspeitas = new Set();
   try { suspeitas = new Set(require('./busca-ofertas').ativas().filter(o => o._susp).map(o => o.id)); } catch { /* lista ainda montando */ }
   const donos = [null, ...db.all(`SELECT id FROM clientes WHERE status = 'ativo' AND validade >= datetime('now')`).map(c => c.id)];
@@ -190,9 +191,9 @@ async function rodarLoja(store, ritmo, s) {
   const offers = require('./offers');
   const st = situacao.get(store.id) || { posicao: Math.floor(Math.random() * TERMOS.length) };
   let lidas = 0, relampagos = 0, status = 'ok', mensagem = '';
-  const gravar = deals => {
+  const gravar = async deals => {
     for (const deal of deals || []) {
-      lidas++;
+      if (++lidas % 8 === 0) await new Promise(r => setImmediate(r)); // deixa o site atender entre uma gravação e outra
       try { if (offers.saveDeal(store, deal, { settings: s }) && deal.relampago) relampagos++; } catch (err) { mensagem = err.message; }
     }
   };
@@ -204,7 +205,7 @@ async function rodarLoja(store, ritmo, s) {
     try { r = await passo(); } catch (err) { r = { status: 'error', message: err.message, deals: [] }; }
     if (r.status === 'blocked') { status = 'blocked'; mensagem = r.message || 'A loja recusou a leitura.'; break; }
     if (r.status === 'error') { status = 'error'; mensagem = r.message || ''; }
-    gravar(r.deals);
+    await gravar(r.deals);
     if (i < passos.length - 1) await espera(2500);
   }
   if (lidas) require('./busca-ofertas').atualizar({ semPressa: true }).catch(() => {}); // aparece no site em até 3 minutos

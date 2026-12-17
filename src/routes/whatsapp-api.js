@@ -75,8 +75,9 @@ function rotasComuns(r) {
 
   // ── Automação das postagens ──
   // Ofertas boas para postar agora, com o tipo de cada uma. ?tema=tecnologia&limite=10
-  r.get('/ofertas', async_((req, res) => {
+  r.get('/ofertas', async_(async (req, res) => {
     const c = cid(req);
+    await require('../agenda').prepararEscolha(c);
     const t = temas.listar().find(x => x.id === req.query.tema);
     if (req.query.tema && !t) throw falha('Tipo de produto desconhecido: veja a lista em /temas.');
     const limite = Math.min(Math.max(Number(req.query.limite) || 10, 1), 50);

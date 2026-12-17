@@ -94,7 +94,7 @@ async function aprender({ ofertas, forcar = false } = {}) {
   if (vagas <= 0) { marcar([]); return []; }
   const comAfiliado = new Set(require('./clientes').lojasComAfiliado(settings.getAll()));
   if (!comAfiliado.size) { marcar([]); return []; }
-  const lista = ofertas || require('./busca-ofertas').ativas();
+  const lista = ofertas || (await require('./busca-ofertas').pronta()).lista;
   const existentes = termos.map(t => semAcento(t.query));
   const { termoRuim, distancia } = require('./mineracao-ml-chrome');
   const proibidas = require('./palavras-proibidas');

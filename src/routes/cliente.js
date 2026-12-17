@@ -136,8 +136,10 @@ router.delete('/api/cliente/comissao/saque/:id', (req, res) => {
 });
 
 // ── O que está em alta ──
-router.get('/api/cliente/populares', (req, res) => {
-  const { buscados, clicados } = require('../populares').populares();
+router.get('/api/cliente/populares', async (req, res, next) => {
+  let dados;
+  try { dados = await require('../populares').populares(); } catch (err) { return next(err); }
+  const { buscados, clicados } = dados;
   // O link leva a comissão de quem está no painel
   res.json({ buscados, clicados: clicados.map(o => ({ ...o, link: `/ir/${req.cliente.id}-${o.id}` })) });
 });
@@ -164,7 +166,7 @@ router.get('/api/cliente/site-grupo', (req, res) => {
 router.post('/api/cliente/site-grupo/zerar', (req, res) => { require('../grupos-convite').zerar(req.cliente.id); res.json({ ok: true }); });
 
 // Sugestões para postar hoje: o mesmo critério do agendamento, com a comissão e o cupom de cada produto
-router.get('/api/cliente/sugestoes', (req, res, next) => require('../busca-ofertas').aguardar(req, res, next), (req, res) => {
+router.get('/api/cliente/sugestoes', (req, res, next) => require('../agenda').prepararEscolha(req.cliente.id).catch(() => {}).then(() => next()), (req, res) => {
   const ids = agenda.melhoresOfertas(12, new Set(), req.cliente.id, clientes.config(req.cliente.id));
   const dados = new Map(require('../busca-ofertas').ativas().filter(o => ids.includes(o.id)).map(o => [o.id, o]));
   res.json({ itens: ids.map(id => dados.get(id)).filter(Boolean).map(o => ({

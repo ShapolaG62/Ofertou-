@@ -6,7 +6,8 @@ const { http, parseBRL } = require('../util');
 const BASE = 'https://www.amazon.com.br';
 
 function parse(html) {
-  const $ = cheerio.load(html);
+  // Scripts e estilos são a maior parte da página e não têm oferta: sem eles a leitura não segura o site
+  const $ = cheerio.load(String(html).replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ''));
   const deals = [];
   $('[data-component-type="s-search-result"][data-asin]').each((_, el) => {
     const card = $(el);

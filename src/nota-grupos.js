@@ -79,6 +79,48 @@ function contexto(cid = null) {
   };
 }
 
+// O que só depende do nome (marca, imitação, nicho, acessório...) é analisado uma vez por produto e guardado
+const ANALISES = new Map(); // id → { p: nome, ... }
+function analisar(o) {
+  const ja = o.id != null && ANALISES.get(o.id);
+  if (ja && ja.p === o.produto) return ja;
+  const n = ` ${normalizar(o.produto)} `;
+  const imitacao = IMITACAO.test(n);
+  const deVerdade = i => i >= 0 && !imitacao && !COMPATIVEL.test(n.slice(Math.max(0, i - 22), i));
+  const marca = MARCAS.exec(n.slice(0, 70));
+  const a = { p: o.produto, n, imitacao, emAlta: busca.EM_ALTA.some(k => deVerdade(n.indexOf(k))), marca: Boolean(marca && deVerdade(marca.index)),
+    nicho: NICHO.test(n), acessorio: ACESSORIO.test(n.slice(0, 42)) };
+  if (o.id != null) {
+    if (ANALISES.size >= 60000) ANALISES.clear();
+    ANALISES.set(o.id, a);
+  }
+  return a;
+}
+async function preparar(lista, passa = () => true) {
+  let fim = performance.now() + 10, feitas = 0;
+  for (const o of lista) {
+    if (!passa(o)) continue;
+    if (++feitas > 50000) return; // o guardado tem limite: o resto é analisado na hora
+    analisar(o);
+    if (performance.now() >= fim) { await new Promise(r => setTimeout(r, 4)); fim = performance.now() + 10; }
+  }
+}
+// Produtos em alta nos outros grupos, achados pela 1ª palavra (em vez de testar todos em cada oferta)
+const INDICES = new WeakMap();
+function emAltaAgora(alta, n) {
+  if (!alta.length) return null;
+  let ind = INDICES.get(alta);
+  if (!ind) {
+    ind = new Map();
+    alta.forEach((x, i) => { const k = x.palavras[0]; if (!ind.has(k)) ind.set(k, []); ind.get(k).push({ x, i }); });
+    INDICES.set(alta, ind);
+  }
+  const palavras = new Set(n.trim().split(' '));
+  let melhor = null;
+  for (const p of palavras) for (const c of ind.get(p) || []) if ((!melhor || c.i < melhor.i) && c.x.palavras.every(w => palavras.has(w))) melhor = c;
+  return melhor?.x || null;
+}
+
 // ── A nota ───────────────────────────────────────────────────────────────────
 // o: oferta da lista (busca-ofertas) — usa preco_atual, preco_anterior, desconto_pct, store_id, categoria, produto e,
 // se houver, _v (vendidos), _a (nota 0 a 5), imagem, relampago_tipo, cupom, comissao_extra_pct.
@@ -87,7 +129,7 @@ function notaGrupo(o, ctx = { aprendido: null, alta: [] }) {
   const motivos = [];
   const somar = (v, motivo) => { if (v) { s += v; if (motivo && Math.abs(v) >= 5) motivos.push(`${motivo} (${v > 0 ? '+' : ''}${Math.round(v)})`); } };
   let s = 20;
-  const n = ` ${normalizar(o.produto)} `;
+  const nome = analisar(o);
   const p = Number(o.preco_atual) || 0;
   const d = Number(o.desconto_pct) || 0;
 
@@ -104,18 +146,13 @@ function notaGrupo(o, ctx = { aprendido: null, alta: [] }) {
   if (a) somar(a >= 4.7 ? 6 : a >= 4.5 ? 3 : a < 4 ? -10 : 0, a < 4 ? `nota ${a}` : a >= 4.7 ? `nota ${a}` : null);
   // Procurado, marca famosa, nicho e acessório. "Para iPhone", "compatível com Lego", "modelo Alexa": a marca é de
   // outro produto (acessório ou imitação), então não conta; nome que avisa imitação perde pontos.
-  const imitacao = IMITACAO.test(n);
-  const deVerdade = i => i >= 0 && !imitacao && !COMPATIVEL.test(n.slice(Math.max(0, i - 22), i));
-  const emAlta = busca.EM_ALTA.some(k => deVerdade(n.indexOf(k)));
-  if (emAlta) somar(12, 'produto procurado');
-  const marca = MARCAS.exec(n.slice(0, 70));
-  if (marca && deVerdade(marca.index)) somar(8, 'marca famosa');
-  if (imitacao) somar(-6, 'imitação ou peça compatível');
-  if (NICHO.test(n)) somar(-10, 'peça de computador (público pequeno)');
-  if (ACESSORIO.test(n.slice(0, 42))) somar(-10, 'acessório');
+  if (nome.emAlta) somar(12, 'produto procurado');
+  if (nome.marca) somar(8, 'marca famosa');
+  if (nome.imitacao) somar(-6, 'imitação ou peça compatível');
+  if (nome.nicho) somar(-10, 'peça de computador (público pequeno)');
+  if (nome.acessorio) somar(-10, 'acessório');
   // O que outros grupos estão postando agora
-  const palavras = new Set(n.trim().split(' '));
-  const viral = ctx.alta.find(x => x.palavras.every(w => palavras.has(w)));
+  const viral = emAltaAgora(ctx.alta, nome.n);
   if (viral) somar(viral.n >= 2 ? 25 : 18, 'em alta em outros grupos');
   // Loja e foto
   somar(((busca.LOJA_CONFIANCA[o.store_id] ?? 2) - 6) * 0.8);
@@ -132,4 +169,4 @@ function notaGrupo(o, ctx = { aprendido: null, alta: [] }) {
   return { nota: Math.round(Math.max(0, Math.min(100, s))), motivos };
 }
 
-module.exports = { notaGrupo, contexto, aprendizado, emAltaNosGrupos, MARCAS, NICHO };
+module.exports = { preparar, notaGrupo, contexto, aprendizado, emAltaNosGrupos, MARCAS, NICHO };

@@ -42,3 +42,17 @@ test('sitemap: conta até o mínimo pedido', () => {
   assert.equal(busca.temAoMenos('teclado', 59), true);
   assert.equal(busca.temAoMenos('teclado', 60), false);
 });
+
+test('mais pesquisados: só termos com ofertas no ar, sem travar o site', async () => {
+  const ok = await busca.termosComOfertas(['zzzinexistente', 'teclado', 'monitor xyz'], 3, 30);
+  assert.deepEqual(ok, ['teclado']);
+});
+
+test('os sorteios do painel mantêm todas as ofertas, uma vez cada', async () => {
+  db.run('UPDATE offers SET comissao_extra_pct = 5 WHERE id % 3 = 0');
+  await busca.atualizar();
+  const todas = sem => { const l = []; for (let p = 1; p <= 4; p++) l.push(...busca.buscar({ sem, pagina: p }, { comissao: true }).itens.map(o => o.id)); return [...new Set(l)].sort((a, b) => a - b); };
+  const total = busca.buscar({}, { comissao: true }).total;
+  assert.equal(todas('abc').length, total);
+  assert.deepEqual(todas('abc'), todas('xyz'));
+});

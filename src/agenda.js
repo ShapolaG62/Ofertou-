@@ -110,6 +110,7 @@ function filtroDoDono(s) {
   const permitidas = listaPalavras(s.agenda_palavras_permitidas);
   return o => {
     if (lojas.length && !lojas.includes(o.store_id)) return false;
+    if (!bloqueadas.length && !permitidas.length) return true;
     const nome = semAcento(o.produto);
     if (bloqueadas.some(w => nome.includes(w))) return false;
     if (permitidas.length && !permitidas.some(w => nome.includes(w))) return false;
@@ -157,6 +158,14 @@ function arrumarFila(cid = null, s = configDe(cid)) {
 // Grupos por tipo e loja: cada grupo com escolha tem a vez de receber a melhor oferta dele. soTemas: nada que nenhum grupo
 // receba (quando o WhatsApp é a única rede). girar: passa a vez para o próximo grupo.
 const vezDoTema = new Map();
+const desdeQuando = s => { const h = numeroEntre(s.agenda_novas_horas, 24, 0, 720); return h ? Date.now() - h * 3600000 : 0; };
+// Antes de melhoresOfertas: espera a lista e deixa os nomes das ofertas novas já analisados, aos poucos. Sem isto, a
+// escolha (feita de uma vez) parava o site por 1 a 2 segundos a cada postagem.
+async function prepararEscolha(cid = null, s = configDe(cid)) {
+  const { lista } = await require('./busca-ofertas').pronta();
+  const desde = desdeQuando(s);
+  await require('./nota-grupos').preparar(lista, o => o._c >= desde);
+}
 function melhoresOfertas(qtd, excluir, cid = null, s = configDe(cid), { soTemas = false, girar = false } = {}) {
   const passa = filtroDoDono(s);
   const repeticao = regraDeRepeticao(cid);
@@ -166,12 +175,11 @@ function melhoresOfertas(qtd, excluir, cid = null, s = configDe(cid), { soTemas 
   const pagas = cid ? new Set(clientes.lojasComAfiliado(s)) : null;
   const limite = Date.now() - 12 * 3600000;
   // Só produto novo: encontrado pela primeira vez nas últimas agenda_novas_horas (0 = qualquer um ainda não postado)
-  const horasNovas = numeroEntre(s.agenda_novas_horas, 24, 0, 720);
-  const desde = horasNovas ? Date.now() - horasNovas * 3600000 : 0;
+  const desde = desdeQuando(s);
   const quando = v => Date.parse(`${String(v).replace(' ', 'T')}Z`) || 0;
-  let rows = require('./busca-ofertas').paraPostar(o => !repeticao.porOferta(o) && !excluir.has(o.id) && passa(o)
-    && (!soDosGrupos || grupos.some(g => whatsapp.grupoRecebe(g, o.categoria, o.store_id))) && quando(o.last_seen_at) > limite
-    && quando(o.created_at) >= desde && (!pagas?.size || pagas.has(o.store_id)));
+  let rows = require('./busca-ofertas').paraPostar(o => o._c >= desde // as contas baratas primeiro: a maioria das ofertas para aqui
+    && !repeticao.porOferta(o) && !excluir.has(o.id) && (!pagas?.size || pagas.has(o.store_id))
+    && (!soDosGrupos || grupos.some(g => whatsapp.grupoRecebe(g, o.categoria, o.store_id))) && quando(o.last_seen_at) > limite && passa(o));
   // Só produto com cara de viral (src/nota-grupos.js): nota mínima do painel; as de nota maior vão primeiro
   const notas = require('./nota-grupos');
   const ctx = notas.contexto(cid);
@@ -237,6 +245,7 @@ async function executar(motivo = 'agendado', cid = null, qtdForcada = null, { so
   try {
     // 1) fila, das mais novas para as mais antigas (pula ofertas que saíram do ar); 2) completa com as melhores ofertas novas
     arrumarFila(cid, s);
+    if (!soRelampago && s.agenda_completar !== '0') await prepararEscolha(cid, s);
     const fila = db.all(`SELECT * FROM post_queue WHERE status = 'pendente' AND cliente_id IS ? ${soRelampago ? 'AND prioridade = 1' : ''} ORDER BY prioridade DESC, created_at DESC, id`, cid);
     const usadas = new Set(fila.map(q => q.offer_id));
     for (const id of [...fotosRecusadas.keys()]) if (fotoRecusada(id)) usadas.add(id);
@@ -445,4 +454,4 @@ function estado(cid = null) {
 // Só para os testes
 const _paraTestes = ({ pausa, limparFotos } = {}) => { if (pausa !== undefined) pausaEntreOfertas = pausa; if (limparFotos) fotosRecusadas.clear(); };
 
-module.exports = { regraDeRepeticao, arrumarFila, redesAgenda, _paraTestes, impressaoDoProduto, enfileirar, listarFila, removerDaFila, limparFila, pendentes, executar, iniciar, estado, horarios, melhoresOfertas, filtroDoDono };
+module.exports = { prepararEscolha, regraDeRepeticao, arrumarFila, redesAgenda, _paraTestes, impressaoDoProduto, enfileirar, listarFila, removerDaFila, limparFila, pendentes, executar, iniciar, estado, horarios, melhoresOfertas, filtroDoDono };

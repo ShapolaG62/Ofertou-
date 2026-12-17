@@ -27,7 +27,18 @@ const RESPOSTAS = new Map();
 // Buscas já filtradas e ordenadas: trocar de página não refaz o filtro nem as contagens de todas as ofertas
 const FILTRADAS = new Map();
 const MAX_FILTRADAS = 24;
-const esquecerRespostas = () => { RESPOSTAS.clear(); FILTRADAS.clear(); };
+// Partes que não dependem da página nem da ordem: ofertas de cada termo buscado e números dos filtros
+const POR_TERMO = new Map();
+const CONTAGENS = new Map();
+const esquecerRespostas = () => { for (const m of [RESPOSTAS, FILTRADAS, POR_TERMO, CONTAGENS]) m.clear(); };
+function guardar(mapa, chave, max, fazer) {
+  let v = mapa.get(chave);
+  if (v !== undefined) return v;
+  v = fazer();
+  if (mapa.size >= max) mapa.delete(mapa.keys().next().value);
+  mapa.set(chave, v);
+  return v;
+}
 const assinatura = () => `v${db.versaoOfertas()}`;
 // Quem visita nunca espera a lista ser refeita: recebe a lista pronta e a atualização roda logo depois, em segundo plano.
 // Com 120 mil ofertas a montagem leva ~4 s de processamento: em segundo plano ela roda em fatias curtas, deixando o
@@ -35,8 +46,8 @@ const assinatura = () => `v${db.versaoOfertas()}`;
 const FATIA_MS = 12;
 const RESPIRO_MS = 4; // descanso entre as fatias: os pedidos dos visitantes passam na frente
 const VALIDADE_MS = 3 * 60000; // a montagem usa vários segundos de processador: com a mineração gravando sem parar, a cada 60 s pesava no site
-const PASSO_ID = 1500; // ofertas lidas do banco por vez (faixa de ids)
-const PASSO_LISTA = 1000; // ofertas processadas entre uma verificação de tempo e outra
+const PASSO_ID = 400; // ofertas lidas do banco por vez (faixa de ids)
+const PASSO_LISTA = 100; // ofertas processadas entre uma verificação de tempo e outra
 let emAndamento = null; // { passos, promessa } da montagem em segundo plano
 let ultimaMontagem = 0;
 const logErro = e => console.error('[BUSCA]', e.message);
@@ -239,6 +250,12 @@ function* montagem() {
     destaque: melhor ? semComissao(melhor) : null,
   } };
   yield;
+  ordenada('destaques', ORDENS.destaques); // uma parte por vez, para não somar numa pausa só
+  yield;
+  ordenada('comissao-destaques', porComissao);
+  yield;
+  contar(ler({}), rows, false, []);
+  yield;
   buscar({}); // a página inicial já fica pronta para a próxima visita
   return CACHE;
 }
@@ -426,7 +443,23 @@ function ordenadaComissao(sem) {
     // guarda só as ordens das visitas mais recentes
     const antigas = Object.keys(c).filter(k => k.startsWith('comissao-destaques:'));
     if (antigas.length >= 30) delete c[antigas[0]];
-    c[nome] = ordenarPor(CACHE.lista, o => 1e7 - (notaComissao(o) + (o.comissao_extra_pct > 0 ? sorteio(sem, o.id) * 40 : 0)) * 1000);
+    // Só os de comissão extra mudam de lugar: ordena esses e encaixa nos demais, que já estão na ordem
+    if (!c._extras) {
+      c._extras = []; c._demais = [];
+      for (const o of ordenada('comissao-destaques', porComissao)) (o.comissao_extra_pct > 0 ? c._extras : c._demais).push(o);
+    }
+    const extras = c._extras, demais = c._demais;
+    const notas = new Map(extras.map(o => [o, notaComissao(o) + sorteio(sem, o.id) * 40]));
+    const sorteados = ordenarPor(extras, o => 1e7 - notas.get(o) * 1000);
+    const r = [];
+    let j = 0;
+    for (const o of sorteados) {
+      const n = notas.get(o);
+      while (j < demais.length && notaComissao(demais[j]) > n) r.push(demais[j++]);
+      r.push(o);
+    }
+    while (j < demais.length) r.push(demais[j++]);
+    c[nome] = r;
   }
   return c[nome];
 }
@@ -439,12 +472,17 @@ function relampagosPrimeiro(l, f) {
   // Na categoria: as que têm hora para acabar primeiro, começando pelas que acabam antes
   if (f.rel) return [...l].sort((a, b) => (b.relampago_fim_real ? 1 : 0) - (a.relampago_fim_real ? 1 : 0) || String(a.relampago_fim).localeCompare(String(b.relampago_fim)));
   const agora = new Date().toISOString().slice(0, 19).replace('T', ' ');
-  const ativas = l.filter(o => o.relampago_fim && o.relampago_fim > agora && !o._susp);
+  const ativas = [], lugar = new Map();
+  for (let i = 0; i < l.length; i++) {
+    const o = l[i];
+    if (o.relampago_fim && o.relampago_fim > agora && !o._susp) { ativas.push(o); lugar.set(o, i); }
+  }
   if (!ativas.length) return l;
   const peso = o => (o.relampago_tipo === 'loja' ? 0 : 1);
   const fixas = ativas.sort((a, b) => peso(a) - peso(b) || String(a.relampago_fim).localeCompare(String(b.relampago_fim))).slice(0, Math.max(1, Math.floor(f.por / 2)));
-  const ids = new Set(fixas.map(o => o.id));
-  return [...fixas, ...l.filter(o => !ids.has(o.id))];
+  const resto = l.slice();
+  for (const i of fixas.map(o => lugar.get(o)).sort((a, b) => b - a)) resto.splice(i, 1);
+  return fixas.concat(resto);
 }
 
 function buscar(query, { comissao = false } = {}) {
@@ -456,7 +494,7 @@ function buscar(query, { comissao = false } = {}) {
   if (chaveResp && RESPOSTAS.has(chaveResp)) return RESPOSTAS.get(chaveResp);
 
   // Outra página da mesma busca: só recorta
-  const chaveFiltro = `${comissao ? 1 : 0}${JSON.stringify({ ...f, pagina: 0 })}`;
+  const chaveFiltro = `${comissao ? 1 : 0}${JSON.stringify({ ...f, pagina: 0, sem: f.q ? '' : f.sem })}`;
   let feita = FILTRADAS.get(chaveFiltro);
   if (!feita) {
     feita = filtrar(f, todas, comissao);
@@ -479,7 +517,7 @@ function buscar(query, { comissao = false } = {}) {
 function filtrar(f, todas, comissao) {
   let l, aproximado = false;
   const termos = f.q ? termosDe(f.q) : [];
-  const doTermo = termos.length ? todas.filter(o => casaTodos(o, termos)) : todas;
+  const doTermo = termos.length ? guardar(POR_TERMO, JSON.stringify(termos), 40, () => todas.filter(o => casaTodos(o, termos))) : todas;
   const semTermo = filtro({ ...f, q: '' });
   if (f.q && (f.ordem === 'recentes' || f.ordem === 'destaques')) {
     // Busca: primeiro o que mais combina com o termo; empate → a mais atrativa (ou a mais nova)
@@ -507,15 +545,29 @@ function filtrar(f, todas, comissao) {
   }
 
   l = relampagosPrimeiro(l, f);
-  // Números dos filtros (cada um ignora o próprio filtro), numa passada só pela lista
+  const contagens = contar(f, aproximado ? todas : doTermo, comissao, aproximado ? termos : []);
+  // Ordem "por tipo": quantas ofertas cada grupo tem na lista inteira
+  let grupos = null;
+  if (f.ordem === 'tipo') {
+    grupos = {};
+    for (const o of l) { const k = `${o.categoria}|${o.subcategoria}`; grupos[k] = (grupos[k] || 0) + 1; }
+  }
+  return { l, aproximado, contagens, grupos };
+}
+// Números dos filtros: iguais em qualquer ordem e página, então servem para todas
+function contar(f, base, comissao, parecidos) {
+  return guardar(CONTAGENS, `${comissao ? 1 : 0}${parecidos.length ? 'p' : ''}${JSON.stringify({ ...f, pagina: 0, ordem: '', sem: '', por: 0 })}`, 60, () => contagensDe(f, base, comissao, parecidos));
+}
+// (cada número ignora o próprio filtro; uma passada só pela lista)
+function contagensDe(f, base, comissao, parecidos) {
   const lojas = {}, categorias = {}, subcategorias = {};
   let parceiros = 0, categoriasTotal = 0, comissaoExtra = 0, comCupom = 0, relampagos = 0;
   const agoraRel = agoraSql();
   const codigos = {};
-  for (const o of aproximado ? todas : doTermo) {
+  for (const o of base) {
     // Filtros comuns a todas as contagens
     if (relampagoAcabou(o, agoraRel)) continue;
-    if (aproximado && !quantosCasam(o, termos)) continue;
+    if (parecidos.length && !quantosCasam(o, parecidos)) continue;
     if (f.min != null && o.preco_atual < f.min) continue;
     if (f.max != null && o.preco_atual > f.max) continue;
     if (f.desc && o.desconto_pct < f.desc) continue;
@@ -534,16 +586,10 @@ function filtrar(f, todas, comissao) {
   }
   // Cupons: total e os 8 códigos com mais ofertas (filtro "Cupons de desconto")
   const cupons = { total: comCupom, codigos: Object.entries(codigos).sort((a, b) => b[1] - a[1]).slice(0, 8)
-    .map(([codigo, n]) => ({ codigo, n, texto: (todas.find(o => o.cupom === codigo) || {}).cupom_texto || '' })) };
+    .map(([codigo, n]) => ({ codigo, n, texto: (CACHE.lista.find(o => o.cupom === codigo) || {}).cupom_texto || '' })) };
   const contagens = { lojas, parceiros, categorias, categorias_total: categoriasTotal, subcategorias, cupons, relampago: relampagos };
   if (comissao) contagens.comissao_extra = comissaoExtra;
-  // Ordem "por tipo": quantas ofertas cada grupo tem na lista inteira
-  let grupos = null;
-  if (f.ordem === 'tipo') {
-    grupos = {};
-    for (const o of l) { const k = `${o.categoria}|${o.subcategoria}`; grupos[k] = (grupos[k] || 0) + 1; }
-  }
-  return { l, aproximado, contagens, grupos };
+  return contagens;
 }
 // Há pelo menos n ofertas com o termo? Para na n-ésima, sem montar a busca (usado no sitemap)
 function temAoMenos(q, n) {
@@ -551,6 +597,25 @@ function temAoMenos(q, n) {
   let achou = 0;
   for (const o of lista().lista) if (casaTodos(o, termos) && !relampagoAcabou(o, agora) && ++achou >= n) return true;
   return false;
+}
+
+// Dos termos pedidos, os que têm pelo menos n ofertas (no máximo max). Em partes: com muitos termos raros, de uma vez
+// só isto parava o site por vários segundos
+async function termosComOfertas(termos, n, max) {
+  const { lista: todas } = await pronta();
+  const sim = [];
+  let fim = performance.now() + FATIA_MS;
+  for (const t of termos) {
+    if (sim.length >= max) break;
+    const alts = termosDe(t);
+    let achou = 0;
+    for (let i = 0; i < todas.length && achou < n; i++) {
+      if (casaTodos(todas[i], alts)) achou++;
+      if (i % 500 === 499 && performance.now() >= fim) { await new Promise(r => setTimeout(r, RESPIRO_MS)); fim = performance.now() + FATIA_MS; }
+    }
+    if (achou >= n) sim.push(t);
+  }
+  return sim;
 }
 
 // ── "Mais atrativas" (ordem padrão da página de ofertas) ──
@@ -651,8 +716,8 @@ function aquecer() { setTimeout(() => { emPartes().catch(logErro); }, 3000); }
 const ativas = () => lista().lista;
 // Candidatas a postagem: sem desconto suspeito, ordenadas pela nota (chance de venda + comissão extra)
 function paraPostar(passa = () => true) {
-  return ativas().filter(o => !o._susp && o.fonte === 'auto' && o.desconto_pct >= 15 && o.desconto_pct <= 80 && passa(o))
-    .sort((a, b) => notaComissao(b) - notaComissao(a));
+  lista();
+  return ordenada('comissao-destaques', porComissao).filter(o => !o._susp && o.fonte === 'auto' && o.desconto_pct >= 15 && o.desconto_pct <= 80 && passa(o));
 }
 // Ofertas com desconto suspeito, para o Painel conferir (as maiores primeiro)
 function suspeitas(limite = 200) {
@@ -660,4 +725,4 @@ function suspeitas(limite = 200) {
   return { total: l.length, itens: l.sort((a, b) => b.desconto_pct - a.desconto_pct).slice(0, limite).map(o => ({ ...publico(o), motivo: o._susp })) };
 }
 
-module.exports = { CATEGORIAS, EM_ALTA, ACESSORIO, LOJA_CONFIANCA, buscar, temAoMenos, esquecer, mix, aquecer, montar, pronta, aguardar, atualizar, ativas, suspeitas, paraPostar, POR_PAGINA };
+module.exports = { CATEGORIAS, EM_ALTA, ACESSORIO, LOJA_CONFIANCA, buscar, temAoMenos, termosComOfertas, esquecer, mix, aquecer, montar, pronta, aguardar, atualizar, ativas, suspeitas, paraPostar, POR_PAGINA };

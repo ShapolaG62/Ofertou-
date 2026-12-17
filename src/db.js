@@ -453,8 +453,16 @@ function preparada(sql) {
   }
   return st;
 }
-const all = (sql, ...params) => preparada(sql).all(...params);
-const get = (sql, ...params) => preparada(sql).get(...params);
+// Consulta que segurou o site por mais de 300 ms aparece na janela, para achar o que pesa na VPS (só o texto, sem os dados)
+function medida(sql, fazer) {
+  const inicio = performance.now();
+  const r = fazer();
+  const ms = performance.now() - inicio;
+  if (ms > 300) console.log(`[LENTO] banco: ${Math.round(ms)} ms  ${sql.replace(/\s+/g, ' ').trim().slice(0, 140)}`);
+  return r;
+}
+const all = (sql, ...params) => medida(sql, () => preparada(sql).all(...params));
+const get = (sql, ...params) => medida(sql, () => preparada(sql).get(...params));
 // Conta as gravações que mudam as ofertas mostradas no site: a lista em memória sabe se precisa ser refeita sem ler a
 // tabela inteira. Cliques e a hora da conferência não contam (não mudam o que aparece).
 let versao = 0;
@@ -470,7 +478,7 @@ function mexeNasOfertas(sql) {
   return m;
 }
 function run(sql, ...params) {
-  const r = preparada(sql).run(...params);
+  const r = medida(sql, () => preparada(sql).run(...params));
   if (r.changes && mexeNasOfertas(sql)) versao++;
   return r;
 }

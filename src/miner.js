@@ -85,7 +85,7 @@ async function mineStore(store, terms, s, log, { varredura = false, consulta = f
       log(`[${store.name}] "${term.query}": erro ${result.message}`);
     }
     for (const [n, deal] of result.deals.entries()) {
-      if (n && n % 20 === 0) await respirar();
+      if (n && n % 8 === 0) await respirar();
       found++;
       try {
         if (offers.saveDeal(store, deal, { settings: s, catHint: term.cat })) saved++;
@@ -103,7 +103,7 @@ async function mineStore(store, terms, s, log, { varredura = false, consulta = f
     try {
       const r = await store.varredura(s, { parar: () => parar });
       for (const [n, deal] of r.deals.entries()) {
-        if (n && n % 20 === 0) await respirar();
+        if (n && n % 8 === 0) await respirar();
         found++;
         try { if (offers.saveDeal(store, deal, { settings: s })) saved++; } catch (err) { log(`[${store.name}] falha ao gravar: ${err.message}`); }
       }
@@ -137,7 +137,7 @@ async function minerarTermo(query) {
       if (res.status !== 'ok') return { encontradas: 0, gravadas: 0, falhou: 1 };
       let gravadas = 0;
       for (const [n, deal] of res.deals.entries()) {
-        if (n && n % 20 === 0) await respirar();
+        if (n && n % 8 === 0) await respirar();
         try { if (offers.saveDeal(store, deal, { settings: s, catHint: cat })) gravadas++; } catch { /* oferta com problema: segue */ }
       }
       return { encontradas: res.deals.length, gravadas, falhou: 0 };

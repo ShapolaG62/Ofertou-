@@ -40,7 +40,7 @@ app.use((req, res, next) => {
   const inicio = process.hrtime.bigint();
   res.on('finish', () => {
     const ms = Number(process.hrtime.bigint() - inicio) / 1e6;
-    if (ms > 1500 && !/^\/(img\/o|api\/img)\//.test(req.path)) console.log(`[LENTO] ${Math.round(ms)} ms  ${req.method} ${req.originalUrl.slice(0, 120)}`);
+    if (ms > 1500 && !/^\/(img\/[op]|api\/img)\//.test(req.path)) console.log(`[LENTO] ${Math.round(ms)} ms  ${req.method} ${req.originalUrl.slice(0, 120)}`);
   });
   next();
 });
@@ -234,7 +234,7 @@ app.get('/ferramenta', (req, res) => {
 });
 
 // Páginas de categoria, tipo de produto e marca (src/paginas/ofertas-seo.js)
-app.get(/^\/ofertas\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)\/?$/, (req, res, next) => {
+app.get(/^\/ofertas\/([a-z0-9-]+(?:\/[a-z0-9-]+)?)\/?$/, (req, res, next) => require('./src/busca-ofertas').aguardar(req, res, next), (req, res, next) => {
   if (!access.canSeeOffers(req)) return res.redirect('/conta');
   const seo = require('./src/paginas/ofertas-seo');
   // ?pagina=1 é a própria página da seção: um endereço só para o Google
@@ -272,7 +272,8 @@ app.get('/robots.txt', (req, res) => {
     '',
   ].join('\n'));
 });
-app.get('/sitemap.xml', (req, res) => {
+const listaPronta = (req, res, next) => require('./src/busca-ofertas').aguardar(req, res, next); // servidor acabou de ligar
+app.get('/sitemap.xml', listaPronta, (req, res) => {
   const base = String(require('./src/settings').get('site_url') || '').replace(/\/+$/, '') || baseUrl(req);
   const hoje = new Date().toISOString().slice(0, 10);
   // Data de alteração de verdade: as páginas fixas usam a data do próprio arquivo; a home e as categorias mudam todo dia
