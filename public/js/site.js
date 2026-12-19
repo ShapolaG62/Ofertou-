@@ -998,8 +998,8 @@
 
   function applySettings(s) {
     const https = u => (/^https:\/\//i.test(u || '') ? u : '');
-    // Os botões passam por /grupo/entrar, que manda cada pessoa para o grupo de divulgação com menos gente
-    const wa = https(s.whatsapp_link) ? '/grupo/entrar' : '';
+    // Os botões abrem /grupo: a pessoa escolhe do que gosta e vai para o grupo de divulgação desse tipo com menos gente
+    const wa = https(s.whatsapp_link) ? '/grupo' : '';
     const tgRaw = (s.telegram_link || '').trim();
     const tg = tgRaw ? https(tgRaw.startsWith('http') ? tgRaw : `https://t.me/${tgRaw.replace('@', '')}`) : '';
     const ig = (s.instagram_user || '').replace(/^@/, '').replace(/[^\w.]/g, '');

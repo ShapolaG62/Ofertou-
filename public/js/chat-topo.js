@@ -383,7 +383,7 @@
         ${sa?.admin ? `<a class="chatf-cartao chatf-cartao-acao" href="/admin#sac"><span><b>Fila do SAC</b><small>${sa.fila} na fila · ${sa.meus} com você</small></span>${ICO_ENVIAR}</a>`
           : `<button type="button" class="chatf-cartao chatf-cartao-acao" data-sac><span><b>Envie uma mensagem</b><small>${RESUMO.sac ? `Você tem ${RESUMO.sac} resposta(s) do suporte` : 'A nossa equipe responde aqui mesmo'}</small></span>${ICO_ENVIAR}</button>`}
         ${pub.whatsapp_link || pub.telegram_link || pub.legal_email ? `<div class="chatf-cartao chatf-links">
-          ${pub.whatsapp_link ? `<a href="/grupo/entrar" target="_blank" rel="noopener">Grupo de ofertas no WhatsApp ${ICO_FORA}</a>` : ''}
+          ${pub.whatsapp_link ? `<a href="/grupo" target="_blank" rel="noopener">Grupo de ofertas no WhatsApp ${ICO_FORA}</a>` : ''}
           ${pub.telegram_link ? `<a href="${esc(pub.telegram_link)}" target="_blank" rel="noopener">Canal no Telegram ${ICO_FORA}</a>` : ''}
           ${pub.legal_email ? `<a href="mailto:${esc(pub.legal_email)}">Suporte por e-mail ${ICO_FORA}</a>` : ''}</div>` : ''}
         <div class="chatf-cartao chatf-duvidas">

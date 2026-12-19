@@ -202,11 +202,15 @@ app.get(['/grupo', '/grupos'], (req, res) => {
   if (!gc.lista().length) return res.redirect('/');
   const total = gc.resumo().reduce((a, g) => a + g.entradas, 0);
   res.set('Cache-Control', 'no-store');
-  res.type('html').send(require('./src/paginas/grupo').pagina(require('./src/settings').getAll(), total));
+  // Com a distribuição ligada, a pessoa escolhe do que gosta e vai para um grupo desse tipo (src/grupos-divulgacao.js)
+  const gd = require('./src/grupos-divulgacao');
+  const temas = require('./src/settings').get('grupos_auto_ativo') !== '0' && gd.resumo().grupos.length ? gd.temasDisponiveis() : null;
+  res.type('html').send(require('./src/paginas/grupo').pagina(require('./src/settings').getAll(), total, { temas }));
 });
 app.get('/grupo/entrar', (req, res) => {
   // Primeiro os grupos de divulgação ("Nome #1", "#2"...), o de menos gente; sem eles, a lista da Página do grupo
-  const g = require('./src/grupos-divulgacao').escolher() || require('./src/grupos-convite').proximo();
+  const tema = typeof req.query.tipo === 'string' ? req.query.tipo.slice(0, 30) : null;
+  const g = require('./src/grupos-divulgacao').escolher(tema) || require('./src/grupos-convite').proximo();
   res.set('Cache-Control', 'no-store');
   res.redirect(302, g ? g.link : '/');
 });

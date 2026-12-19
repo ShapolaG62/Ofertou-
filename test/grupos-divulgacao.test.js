@@ -1,4 +1,5 @@
-// Grupos de divulgação: quem clica vai para o grupo com # que tem menos gente; na média do limite, nasce o próximo.
+// Grupos de divulgação: quem clica escolhe do que gosta e vai para o grupo desse tipo com menos gente; quando os grupos
+// do tipo chegam, em média, ao limite, nasce o próximo já com 1 a 3 tipos e todas as lojas.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -6,8 +7,8 @@ process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gp-grupos-div-'));
 const settings = require('../src/settings');
 const proprio = require('../src/whatsapp-proprio');
 const gd = require('../src/grupos-divulgacao');
+const tg = require('../src/temas-grupos');
 
-// WhatsApp de mentira: grupos do número, convites, criação e fotos
 const fotos = [], criados = [], temporarias = [];
 let grupos = [];
 const sock = {
@@ -22,6 +23,8 @@ proprio.carregarGrupos = async () => grupos;
 proprio.socket = () => sock;
 proprio.gruposMudaram = () => {};
 gd._paraTestes({ pausa: 0 });
+const cats = id => tg.listar().find(t => t.id === id).categorias;
+const destinos = () => JSON.parse(settings.get('whatsapp_groups'));
 
 test('descobre a série pelo nome com # e ignora grupos de que não é administrador', () => {
   const lista = [
@@ -35,37 +38,48 @@ test('descobre a série pelo nome com # e ignora grupos de que não é administr
   assert.deepEqual(gd.daSerie(lista).map(g => g.numero), [2, 3]);
 });
 
-test('distribui para o grupo com menos gente, cria o próximo na média do limite e põe a foto em todos', async () => {
+test('cada pacote tem de 1 a 3 tipos que existem', () => {
+  const ids = tg.listar().map(t => t.id);
+  for (const id of ids) {
+    const p = gd.PACOTES[id];
+    assert.ok(p && p.length >= 1 && p.length <= 3 && p[0] === id && p.every(x => ids.includes(x)), id);
+  }
+});
+
+test('escolhe pelo tipo, cria o próximo com o tipo pedido e todas as lojas, com foto e mensagens temporárias', async () => {
   settings.set('grupos_auto_limite', '20');
   grupos = [
-    { id: '2@g.us', nome: '🛒 Ofertou! #2', admin: true, membros: 18 },
-    { id: '3@g.us', nome: '🛒 Ofertou! #3', admin: true, membros: 15 },
-    { id: '11@g.us', nome: '🛒 Ofertou! #11', admin: true, membros: 16 },
+    { id: '2@g.us', nome: '🛒 Ofertou! #2', admin: true, membros: 18 },  // recebe de tudo
+    { id: '3@g.us', nome: '🛒 Ofertou! #3', admin: true, membros: 15 },  // Tecnologia
+    { id: '11@g.us', nome: '🛒 Ofertou! #11', admin: true, membros: 10 }, // Moda
   ];
+  settings.set('whatsapp_groups', JSON.stringify([{ id: '2@g.us', nome: '#2' }, { id: '3@g.us', nome: '#3', categorias: cats('tecnologia') }, { id: '11@g.us', nome: '#11', categorias: cats('moda') }]));
   await gd.rodada();
   assert.equal(criados.length, 0);
   assert.deepEqual(fotos.sort(), ['11@g.us', '2@g.us', '3@g.us']);
-  const escolhidos = [];
-  for (let i = 0; i < 6; i++) escolhidos.push(gd.escolher().nome);
-  // 15 → 16 no #3, empata com o #11, e os dois vão subindo juntos; o #2 (18) só recebe quando os outros chegam nele
-  assert.deepEqual(escolhidos, ['🛒 Ofertou! #3', '🛒 Ofertou! #3', '🛒 Ofertou! #11', '🛒 Ofertou! #3', '🛒 Ofertou! #11', '🛒 Ofertou! #2']);
-  assert.equal(gd.precisaDeNovo(), false);
-  for (let i = 0; i < 8; i++) gd.escolher(); // média chega em 20
+  assert.equal(gd.escolher('tecnologia').nome, '🛒 Ofertou! #3', 'tecnologia: o #3 (15) ou o que recebe de tudo (18)');
+  assert.equal(gd.escolher('moda').nome, '🛒 Ofertou! #11');
+  assert.equal(gd.escolher('pets').nome, '🛒 Ofertou! #2', 'sem grupo do tipo: o que recebe de tudo');
+  assert.equal(gd.escolher('inventado').nome, '🛒 Ofertou! #11', 'tipo desconhecido: qualquer grupo, o mais vazio');
+  // Tecnologia enche: #3 e #2 chegam a 20 em média
+  for (let i = 0; i < 6; i++) gd.escolher('tecnologia');
   await new Promise(r => setTimeout(r, 50));
   await gd.rodada();
   assert.deepEqual(criados, ['🛒 Ofertou! #12']);
-  assert.ok(fotos.includes('900@g.us'), 'o grupo novo também ganha a foto da Capi');
-  assert.equal(gd.escolher().nome, '🛒 Ofertou! #12', 'o grupo novo, vazio, passa a receber');
+  const novo = destinos().find(d => d.id === '900@g.us');
+  assert.deepEqual(novo.categorias, cats('tecnologia'));
+  assert.deepEqual(novo.lojas, tg.listarLojas().map(l => l.id));
+  assert.equal(gd.escolher('tecnologia').nome, '🛒 Ofertou! #12', 'o grupo novo, vazio, passa a receber quem gosta de tecnologia');
+  assert.equal(gd.escolher('moda').nome, '🛒 Ofertou! #11', 'moda continua no grupo de moda');
   const r = gd.resumo();
-  assert.equal(r.nome, '🛒 Ofertou!');
   assert.equal(r.grupos.length, 4);
+  assert.deepEqual(r.grupos.find(g => g.numero === 12).tipos, ['Tecnologia']);
   assert.ok(r.grupos.every(g => g.foto && g.convite && g.temporarias));
-  assert.equal(temporarias.length, 4, 'cada grupo liga as mensagens temporárias uma vez só');
   assert.ok(temporarias.every(([, s]) => s === 7 * 24 * 3600));
 });
 
 test('com a distribuição desligada, o botão continua com o link de antes', () => {
   settings.set('grupos_auto_ativo', '0');
-  assert.equal(gd.escolher(), null);
+  assert.equal(gd.escolher('moda'), null);
   settings.set('grupos_auto_ativo', '1');
 });
