@@ -1634,6 +1634,24 @@
 
       <form class="settings-form">
         <div class="panel">
+          <h2>Grupos de divulgação (automático)</h2>
+          <p class="hint">Os botões "Grupo de ofertas" do site e a página <b>/grupo</b> mandam cada pessoa para o grupo com <b>#</b> que tem menos gente (os criados em <b>Criar grupos em série</b>). Quando os grupos chegam, em média, ao limite de pessoas, o site cria o próximo com o mesmo nome e o número seguinte, com a mesma descrição e os mesmos destinos de postagem do anterior. Todos ficam com a foto da Capi e com mensagens temporárias de 7 dias. Precisa do WhatsApp conectado; sem ele, vale a lista da Página do grupo abaixo.</p>
+          <div class="grid">
+            <label class="field">Distribuição automática <select name="grupos_auto_ativo"><option value="1">Ligada</option><option value="0">Desligada</option></select></label>
+            <label class="field">Nome dos grupos, sem o # <input type="text" name="grupos_auto_nome" maxlength="90" placeholder="Vazio = descobrir sozinho" autocomplete="off"></label>
+            <label class="field">Pessoas por grupo para criar o próximo <input type="number" name="grupos_auto_limite" min="20" max="1000" step="10"></label>
+          </div>
+          <p class="hint" id="grupos-auto-estado"></p>
+          <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Grupo</th><th>Pessoas</th><th>Cliques desde a última leitura</th><th>Situação</th></tr></thead><tbody id="grupos-auto-body"><tr><td colspan="4" class="hint">Carregando…</td></tr></tbody></table></div>
+          <div class="actions" style="justify-content:flex-start">
+            <button class="btn primary" type="submit">Salvar</button>
+            <button class="btn" type="button" id="grupos-auto-atualizar">Ler os grupos agora</button>
+          </div>
+        </div>
+      </form>
+
+      <form class="settings-form">
+        <div class="panel">
           <h2>Página do grupo (links de convite em rodízio)</h2>
           <p class="hint">Divulgue um link só: <b><span id="grupo-endereco">/grupo</span></b>, uma página de captação com o botão "Entrar no grupo" (boa para anúncios pagos e bio). Cada pessoa vai para o primeiro grupo que ainda não chegou no limite; quando todos lotam, vai para o último da lista. Um grupo por linha: <code>Nome | link de convite | limite de entradas</code> (limite 0 = sem limite).</p>
           <div class="grid">

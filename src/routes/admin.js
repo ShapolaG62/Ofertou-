@@ -471,6 +471,13 @@ router.post('/api/admin/membros/atualizar', async (req, res) => {
 router.post('/api/admin/capi/perguntar', (req, res) => res.json(require('../sac').perguntarIa(String(req.body?.texto || '').slice(0, 500))));
 
 // ── Página do grupo (rodízio de links de convite) ──
+router.get('/api/admin/grupos-auto', (req, res) => res.json(require('../grupos-divulgacao').resumo()));
+router.post('/api/admin/grupos-auto/atualizar', async (req, res) => {
+  const gd = require('../grupos-divulgacao');
+  // Espera no máximo 20 s: trocar as fotos com pausa entre os grupos pode levar minutos e continua em segundo plano
+  await Promise.race([gd.rodada(), new Promise(r => setTimeout(r, 20000))]);
+  res.json(gd.resumo());
+});
 router.get('/api/admin/grupos-convite', (req, res) => res.json({ grupos: require('../grupos-convite').resumo() }));
 router.post('/api/admin/grupos-convite/zerar', (req, res) => { require('../grupos-convite').zerar(); res.json({ grupos: require('../grupos-convite').resumo() }); });
 

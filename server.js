@@ -205,7 +205,8 @@ app.get(['/grupo', '/grupos'], (req, res) => {
   res.type('html').send(require('./src/paginas/grupo').pagina(require('./src/settings').getAll(), total));
 });
 app.get('/grupo/entrar', (req, res) => {
-  const g = require('./src/grupos-convite').proximo();
+  // Primeiro os grupos de divulgação ("Nome #1", "#2"...), o de menos gente; sem eles, a lista da Página do grupo
+  const g = require('./src/grupos-divulgacao').escolher() || require('./src/grupos-convite').proximo();
   res.set('Cache-Control', 'no-store');
   res.redirect(302, g ? g.link : '/');
 });
@@ -266,7 +267,7 @@ app.get('/robots.txt', (req, res) => {
     // "noindex" no cabeçalho (src/protecao.js). Só os links de saída, que não devem ser visitados pelos buscadores.
     'User-agent: *',
     'Allow: /',
-    ...['/o/', '/p/', '/ir/', '/oferta/'].map(p => `Disallow: ${p}`),
+    ...['/o/', '/p/', '/ir/', '/oferta/', '/grupo/entrar'].map(p => `Disallow: ${p}`),
     '',
     `Sitemap: ${baseUrl(req)}/sitemap.xml`,
     '',
@@ -417,6 +418,7 @@ if (process.env.VERCEL) {
     if (process.env.DISABLE_MINER !== '1') require('./src/comissao-shopee').iniciar(); // comissão das ofertas antigas da Shopee
     if (process.env.DISABLE_AGENDA !== '1') require('./src/whatsapp-proprio').iniciar(); // volta a conectar o número, antes do agendamento
     if (process.env.DISABLE_AGENDA !== '1') require('./src/agenda').iniciar();
+    if (process.env.DISABLE_AGENDA !== '1') require('./src/grupos-divulgacao').iniciar(); // grupos #: distribui quem entra, cria o próximo e põe a foto da Capi
     require('./src/repostar-grupos').iniciar(); // limpeza do registro das repostagens
     require('./src/palavras-proibidas').aplicarAosPoucos().catch(err => console.error('[palavras proibidas]', err.message)); // tira do ar o que já estava no site e caiu na lista
     require('./src/relampago').iniciar({ radar: process.env.DISABLE_MINER !== '1', postar: process.env.DISABLE_AGENDA !== '1' });

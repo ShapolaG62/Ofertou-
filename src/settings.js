@@ -221,6 +221,10 @@ const DEFAULTS = {
   grupo_titulo: '',             // página /grupo: título (vazio = padrão)
   grupo_texto: '',              // página /grupo: texto abaixo do título (vazio = padrão)
   grupo_pixel_meta: '',         // página /grupo: ID do Pixel da Meta (anúncios no Facebook/Instagram)
+  grupos_auto_ativo: '1',       // grupos de divulgação (src/grupos-divulgacao.js): quem clica vai para o grupo com menos gente
+  grupos_auto_nome: '',         // nome da série sem o "#"; vazio = o nome com "#" que mais se repete nos grupos do número
+  grupos_auto_limite: '250',    // pessoas por grupo, em média, para criar o próximo
+  grupos_auto_estado: '{}',     // convites, contagens e fotos (interno)
   grupos_convite: '',           // página /grupo: um grupo por linha "Nome | link de convite | limite" (src/grupos-convite.js)
 };
 
@@ -235,7 +239,7 @@ const SECRET_KEYS = ['ml_client_secret', 'shopee_app_secret', 'tiktok_app_secret
   'zapi_token', 'zapi_client_token', 'evolution_api_key', 'zapi2_token', 'ganhos_awin_token', 'mp_access_token', 'mp_webhook_secret', 'mp_mkt_client_secret', 'smtp_pass', 'rc_chave_secreta', 'rc_webhook_auth'];
 
 // Chaves internas que o painel não pode alterar pela tela de configurações.
-const INTERNAL_KEYS = ['mineracao_palavras_proibidas', 'ml_coleta_ofertas_em', 'ml_coleta_cupons_em', 'admin_password_hash', 'mining_cursor', 'agenda_ultimas', 'agenda_cupons_pos', 'agenda_cupons_ultima', 'ganhos_ml_estimado', 'ml_varredura', 'extensao_leitor_chave',
+const INTERNAL_KEYS = ['grupos_auto_estado', 'mineracao_palavras_proibidas', 'ml_coleta_ofertas_em', 'ml_coleta_cupons_em', 'admin_password_hash', 'mining_cursor', 'agenda_ultimas', 'agenda_cupons_pos', 'agenda_cupons_ultima', 'ganhos_ml_estimado', 'ml_varredura', 'extensao_leitor_chave',
   'tiktok_access_token', 'tiktok_refresh_token', 'tiktok_token_expira', 'tiktok_refresh_expira', 'tiktok_criador', 'tiktok_conectar_estado'];
 
 for (const [key, value] of Object.entries(DEFAULTS)) {
