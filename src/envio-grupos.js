@@ -57,7 +57,8 @@ async function linksNoTexto(o, s, texto) {
   if (s.cliente_id && !lista.some(l => l && texto.includes(l))) {
     try { lista.push(require('./encurtador').curto(await require('./clientes').linkAfiliado(s.cliente_id, o, s))); } catch { /* segue sem rastrear */ }
   }
-  return [...new Set(lista.filter(Boolean))].filter(l => texto.includes(l)).sort((a, b) => b.length - a.length);
+  // Só os links do próprio site ganham o link de contagem do grupo (/p/...); o link de afiliado da loja vai como está
+  return [...new Set(lista.filter(Boolean))].filter(l => l.startsWith(`${site}/`) && texto.includes(l)).sort((a, b) => b.length - a.length);
 }
 
 // Registra o envio e devolve o texto com o link deste grupo
