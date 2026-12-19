@@ -1,10 +1,9 @@
 // Grupos de divulgação: os grupos do WhatsApp do site com o mesmo nome e um número ("🛒 Ofertou! #1", "#2"...).
 //  • Quem clica em "Grupo de ofertas" (no site ou em /grupo) vai para o grupo com menos gente, para todos encherem juntos.
-//  • Quem clica escolhe do que gosta (Tecnologia, Casa…) na página /grupo e vai para um grupo desse tipo (ou um sem tipo
-//    marcado, que recebe de tudo). Sem escolher, vai para qualquer grupo.
-//  • Quando os grupos de um tipo chegam, em média, ao limite (padrão: 250 pessoas), o site cria o próximo ("#12") com a
-//    mesma descrição e o mesmo ajuste de "só administradores enviam" do anterior, já marcado nos Grupos de destino com
-//    1 a 3 tipos de produto (o pedido e os parecidos, ver PACOTES) e todas as lojas.
+//  • A página /grupo lista os grupos abertos ("Grupo 2", "Grupo 3"…) com o que cada um envia; a pessoa toca no que quer.
+//  • Grupo que chega no limite (padrão: 250 pessoas) sai da lista. Se nenhum outro grupo aberto envia o mesmo, o site cria
+//    o próximo ("#12") com a mesma descrição e o mesmo ajuste de "só administradores enviam", já marcado nos Grupos de
+//    destino com os mesmos tipos de produto (grupo sem tipo: 1 a 3 tipos, ver PACOTES) e todas as lojas.
 //  • Todos os grupos ficam com a foto da Capi (public/images/capi-grupo.jpg) e com mensagens temporárias de 7 dias.
 // Painel → Redes sociais → WhatsApp → Distribuição automática. Sem o WhatsApp conectado, o botão continua levando
 // para a lista da Página do grupo ou para o link principal (src/grupos-convite.js).
@@ -29,7 +28,7 @@ const ligado = () => settings.get('grupos_auto_ativo') !== '0';
 const limite = () => Math.min(Math.max(parseInt(settings.get('grupos_auto_limite'), 10) || 250, 20), 1000);
 const nomeBase = () => String(settings.get('grupos_auto_nome') || '').replace(/\s*#\d+\s*$/, '').trim();
 function estado() {
-  try { return { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, ...JSON.parse(settings.get(ESTADO) || '{}') }; } catch { return { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {} }; }
+  try { return { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, substituidos: {}, ...JSON.parse(settings.get(ESTADO) || '{}') }; } catch { return { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, substituidos: {} }; }
 }
 let st = null;
 const guardar = () => settings.set(ESTADO, JSON.stringify(st));
@@ -105,18 +104,54 @@ function escolher(temaPedido = null) {
   return { nome: g.nome, link: st.convites[g.id].link };
 }
 
-// Qual grupo criar agora (null = nenhum): o tipo que mais gente pediu e achou os grupos cheios
+const aberto = g => estimado(g) < limite();
+const assinatura = (g, mapa) => temasDoGrupo(g, mapa).sort().join(',');
+
+// Lista da página /grupo: os grupos com convite que ainda não lotaram, em ordem de número, com o que cada um envia
+function paraPagina() {
+  if (!ligado()) return [];
+  st ||= estado();
+  if (Date.now() - carregadoEm > ATUALIZAR_MS) rodada();
+  const mapa = destinos();
+  return grupos.filter(g => st.convites[g.id]?.link && aberto(g)).map(g => ({
+    numero: g.numero, nome: g.nome,
+    tipos: temasDoGrupo(g, mapa).map(id => TEMAS().find(t => t.id === id)).filter(Boolean).map(t => ({ icone: t.icone, nome: t.nome })),
+  }));
+}
+
+// A pessoa tocou num grupo da lista. Lotou nesse meio-tempo (ou não existe): vai para um aberto que envia o mesmo.
+function escolherGrupo(numero) {
+  if (!ligado()) return null;
+  st ||= estado();
+  const mapa = destinos();
+  const pedido = grupos.find(g => g.numero === Number(numero) && st.convites[g.id]?.link);
+  let g = pedido && aberto(pedido) ? pedido : null;
+  if (!g && pedido) g = grupos.filter(x => st.convites[x.id]?.link && aberto(x) && assinatura(x, mapa) === assinatura(pedido, mapa)).sort((a, b) => estimado(a) - estimado(b))[0];
+  if (!g) return escolher(null);
+  st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
+  guardar();
+  if (!aberto(g)) rodada(); // lotou agora: sai da lista e, se preciso, nasce o próximo
+  return { nome: g.nome, link: st.convites[g.id].link };
+}
+
+// Qual grupo criar agora (null = nenhum): um grupo lotou e nenhum grupo aberto envia o mesmo que ele
 function tipoParaCriar() {
   const mapa = destinos();
-  const cheio = k => media(candidatos(k === 'geral' ? null : k, mapa)) >= limite();
-  const pedido = Object.keys(st.falta).filter(k => st.falta[k] > 0 && cheio(k)).sort((a, b) => st.falta[b] - st.falta[a])[0];
-  const chave = pedido || (grupos.length && cheio('geral') ? 'geral' : null);
-  if (!chave) return null;
-  if (chave !== 'geral') return { chave, tema: chave };
-  // Sem tipo pedido: o tipo mais escolhido, ou o que tem menos grupos só dele
-  const porTipo = id => grupos.filter(g => temasDoGrupo(g, mapa).includes(id)).length;
-  const tema = TEMAS().map(t => t.id).sort((a, b) => (st.escolhas[b] || 0) - (st.escolhas[a] || 0) || porTipo(a) - porTipo(b))[0];
-  return { chave, tema };
+  st.substituidos ||= {};
+  const lotado = grupos.filter(g => !aberto(g) && !st.substituidos[g.id])
+    .find(g => !grupos.some(x => aberto(x) && assinatura(x, mapa) === assinatura(g, mapa)));
+  if (lotado) {
+    const temas = temasDoGrupo(lotado, mapa);
+    if (temas.length) return { de: lotado, temas };
+    // Grupo sem tipo: o novo nasce com 1 a 3 tipos, do tipo que tem menos grupos abertos (empate: o mais escolhido)
+    const abertos = id => grupos.filter(x => aberto(x) && temasDoGrupo(x, mapa).includes(id)).length;
+    const tema = TEMAS().map(t => t.id).sort((a, b) => abertos(a) - abertos(b) || (st.escolhas[b] || 0) - (st.escolhas[a] || 0))[0];
+    return { de: lotado, temas: PACOTES[tema] || [tema] };
+  }
+  // Quem escolheu um tipo e achou tudo cheio (página antiga, ?tipo=)
+  const pedido = Object.keys(st.falta).filter(k => k !== 'geral' && st.falta[k] > 0 && media(candidatos(k, mapa)) >= limite())[0];
+  if (pedido) { st.falta[pedido] = 0; return { temas: PACOTES[pedido] || [pedido] }; }
+  return null;
 }
 
 // Rodada em segundo plano: relê os grupos, pede os convites que faltam, troca as fotos e cria o próximo grupo se precisar
@@ -151,7 +186,7 @@ async function rodar() {
       await espera(PAUSA_MS ? 1500 : 0);
     }
     const novo = tipoParaCriar();
-    if (novo) { await criarProximo(sock, lista, novo.tema); st.falta[novo.chave] = 0; guardar(); }
+    if (novo) { await criarProximo(sock, lista, novo.temas); if (novo.de) st.substituidos[novo.de.id] = true; guardar(); }
     await trocarFotos(sock);
     await ligarTemporarias(sock);
     ultimoErro = null;
@@ -161,13 +196,12 @@ async function rodar() {
   }
 }
 
-async function criarProximo(sock, lista, tema) {
+async function criarProximo(sock, lista, temas) {
   const proprio = require('./whatsapp-proprio');
   const ultimo = lista[lista.length - 1];
   const nome = `${baseAtual} #${ultimo.numero + 1}`;
   const g = await sock.groupCreate(nome, []);
-  const temas = PACOTES[tema] || [tema];
-  log(`os grupos de ${tema} chegaram, em média, a ${limite()} pessoas: criado "${nome}" (${temas.join(', ')})`);
+  log(`grupo lotado (${limite()} pessoas): criado "${nome}" (${temas.join(', ')})`);
   proprio.gruposMudaram(DONO);
   await espera(PAUSA_MS ? 3000 : 0);
   // Igual ao anterior: descrição e quem pode enviar
@@ -234,4 +268,4 @@ function iniciar() {
 
 const _paraTestes = ({ lista, estado: e, pausa } = {}) => { if (pausa !== undefined) PAUSA_MS = pausa; if (lista) { grupos = lista; carregadoEm = Date.now(); } if (e) st = { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, ...e }; };
 
-module.exports = { escolher, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, _paraTestes };
+module.exports = { escolher, escolherGrupo, paraPagina, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, _paraTestes };

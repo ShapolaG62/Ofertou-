@@ -1,10 +1,13 @@
 // Página de captação do grupo (/grupo): para divulgar em bio, stories e anúncios pagos. Mostra a chamada e o botão
 // "Entrar no grupo"; o clique (/grupo/entrar) leva ao próximo grupo que ainda não lotou (src/grupos-convite.js).
 // Com o Pixel da Meta configurado no painel, registra a visita (PageView) e o clique no botão (Lead).
+const ICONE_WA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 13.9c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>';
 const h = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// temas: com a distribuição automática, a pessoa escolhe do que gosta (Tecnologia, Casa…) e vai para um grupo desse tipo
-function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no grupo de ofertas do Ofertou!', temas = null } = {}) {
+// grupos: com a distribuição automática, a lista dos grupos abertos ("Grupo 2"…) com o que cada um envia; a pessoa toca
+// no que quer (src/grupos-divulgacao.js). Grupo lotado não aparece.
+function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no grupo de ofertas do Ofertou!', grupos = null } = {}) {
+  const temas = grupos && grupos.length ? grupos : null;
   const titulo = s.grupo_titulo || tituloPadrao;
   const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
   const pixel = /^\d{6,20}$/.test(String(s.grupo_pixel_meta || '').trim()) ? String(s.grupo_pixel_meta).trim() : '';
@@ -41,12 +44,17 @@ ${pixelJs}
   .prova { color: #2bd47d; font-weight: 800; font-size: 14px; }
   .escolha { width: 100%; display: grid; gap: 10px; }
   .escolha h2 { margin: 4px 0 0; font-size: 19px; font-weight: 900; }
-  .temas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .tema { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 10px 12px; border-radius: 14px; text-decoration: none; color: #eef3f0;
-    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-weight: 800; font-size: 15px; text-align: left; line-height: 1.2; }
-  .tema span { font-size: 22px; flex: none; }
-  .tema:hover, .tema:focus-visible { border-color: #25d366; background: rgba(37,211,102,.12); outline: none; }
-  .btn.todos { animation: none; font-size: 17px; padding: 15px; }
+  .grupos { display: grid; gap: 10px; }
+  .grupo { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; text-decoration: none; color: #eef3f0; text-align: left;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+  .grupo:hover, .grupo:focus-visible { border-color: #25d366; background: rgba(37,211,102,.12); outline: none; }
+  .grupo .ico { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #25d366; color: #062b17; }
+  .grupo .ico svg { width: 24px; height: 24px; }
+  .grupo .info { flex: 1; min-width: 0; display: grid; gap: 6px; }
+  .grupo b { font-size: 17px; font-weight: 900; }
+  .grupo .tipos { display: flex; flex-wrap: wrap; gap: 6px; }
+  .grupo .tipos span { font-size: 13px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: rgba(255,255,255,.07); color: #cfdcd5; }
+  .grupo .seta { flex: none; color: #25d366; font-size: 22px; font-weight: 900; }
 </style></head><body><main>
   <img class="capi" src="/images/pet-capi.png" alt="Capi, a mascote do Ofertou!" width="132" height="132">
   <h1>${h(titulo).replace(/Ofertou!/, '<em>Ofertou!</em>')}</h1>
@@ -58,10 +66,12 @@ ${pixelJs}
   </ul>`}
   ${total >= 50 ? `<p class="prova">${total.toLocaleString('pt-BR')} pessoas já entraram pelo nosso link</p>` : ''}
   ${temas ? `<div class="escolha">
-    <h2>Do que você mais gosta de comprar?</h2>
-    <div class="temas">${temas.map(t => `<a class="tema entrar" href="${h(entrar)}?tipo=${encodeURIComponent(t.id)}" rel="nofollow"><span aria-hidden="true">${h(t.icone)}</span>${h(t.nome)}</a>`).join('')}</div>
-  </div>` : ''}
-  <a class="btn entrar${temas ? ' todos' : ''}" href="${h(entrar)}" id="entrar" rel="nofollow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 13.9c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>${temas ? 'Quero um pouco de tudo' : 'Entrar no grupo'}</a>
+    <h2>Escolha o grupo com as ofertas que você quer receber</h2>
+    <div class="grupos">${temas.map(g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" rel="nofollow">
+      <span class="ico">${ICONE_WA}</span>
+      <span class="info"><b>Grupo ${Number(g.numero)}</b><span class="tipos">${g.tipos.length ? g.tipos.map(t => `<span>${h(t.icone)} ${h(t.nome)}</span>`).join('') : '<span>🛍️ Ofertas de tudo</span>'}</span></span>
+      <span class="seta" aria-hidden="true">›</span></a>`).join('')}</div>
+  </div>` : `<a class="btn entrar" href="${h(entrar)}" id="entrar" rel="nofollow"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 13.9c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>Entrar no grupo</a>`}
   <small>Você vai para o WhatsApp. Sem spam: só ofertas, e você sai quando quiser.</small>
 </main>
 ${pixel ? `<script>document.querySelectorAll('.entrar').forEach(function (a) { a.addEventListener('click', function () { try { fbq('track', 'Lead'); } catch (e) {} }); });</script>` : ''}
