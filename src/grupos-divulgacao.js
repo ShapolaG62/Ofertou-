@@ -1,8 +1,8 @@
 // Grupos de divulgação: os grupos do WhatsApp do site com o mesmo nome e um número ("🛒 Ofertou! #1", "#2"...).
 //  • Quem clica em "Grupo de ofertas" (no site ou em /grupo) vai para o grupo com menos gente, para todos encherem juntos.
 //  • A página /grupo lista os grupos abertos ("Grupo 2", "Grupo 3"…) com o que cada um envia; a pessoa toca no que quer.
-//  • Grupo que chega no limite (padrão: 250 pessoas) sai da lista. Se nenhum outro grupo aberto envia o mesmo, o site cria
-//    o próximo ("#12") com a mesma descrição e o mesmo ajuste de "só administradores enviam", já marcado nos Grupos de
+//  • Grupo que chega no limite (padrão: 250 pessoas) continua na lista e só sai quando não cabe mais ninguém (1024, o
+//    máximo do WhatsApp). Se nenhum outro grupo abaixo do limite envia o mesmo, o site cria o próximo ("#12") com a mesma descrição e o mesmo ajuste de "só administradores enviam", já marcado nos Grupos de
 //    destino com os mesmos tipos de produto (grupo sem tipo: 1 a 3 tipos, ver PACOTES) e todas as lojas.
 //  • Todos os grupos ficam com a foto da Capi (public/images/capi-grupo.jpg) e com mensagens temporárias de 7 dias.
 // Painel → Redes sociais → WhatsApp → Distribuição automática. Sem o WhatsApp conectado, o botão continua levando
@@ -104,22 +104,27 @@ function escolher(temaPedido = null) {
   return { nome: g.nome, link: st.convites[g.id].link };
 }
 
-const aberto = g => estimado(g) < limite();
+// Cabe mais gente? O WhatsApp aceita até 1024 pessoas por grupo; só aí o grupo sai da lista
+const MAXIMO_WHATSAPP = 1024;
+const aberto = g => estimado(g) < MAXIMO_WHATSAPP;
+// Já passou do limite do painel (250)? Então é hora de existir outro grupo igual
+const noLimite = g => estimado(g) >= limite();
 const assinatura = (g, mapa) => temasDoGrupo(g, mapa).sort().join(',');
 
-// Lista da página /grupo: os grupos com convite que ainda não lotaram, em ordem de número, com o que cada um envia
+// Lista da página /grupo: os grupos com convite em que ainda cabe gente, com o que cada um envia
 function paraPagina() {
   if (!ligado()) return [];
   st ||= estado();
   if (Date.now() - carregadoEm > ATUALIZAR_MS) rodada();
   const mapa = destinos();
-  return grupos.filter(g => st.convites[g.id]?.link && aberto(g)).map(g => ({
+  // Os que ainda não chegaram no limite vêm primeiro, para os grupos novos encherem
+  return grupos.filter(g => st.convites[g.id]?.link && aberto(g)).sort((a, b) => noLimite(a) - noLimite(b) || a.numero - b.numero).map(g => ({
     numero: g.numero, nome: g.nome,
     tipos: temasDoGrupo(g, mapa).map(id => TEMAS().find(t => t.id === id)).filter(Boolean).map(t => ({ icone: t.icone, nome: t.nome })),
   }));
 }
 
-// A pessoa tocou num grupo da lista. Lotou nesse meio-tempo (ou não existe): vai para um aberto que envia o mesmo.
+// A pessoa tocou num grupo da lista. Lotou de vez nesse meio-tempo (ou não existe): vai para um aberto que envia o mesmo.
 function escolherGrupo(numero) {
   if (!ligado()) return null;
   st ||= estado();
@@ -130,21 +135,21 @@ function escolherGrupo(numero) {
   if (!g) return escolher(null);
   st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
   guardar();
-  if (!aberto(g)) rodada(); // lotou agora: sai da lista e, se preciso, nasce o próximo
+  if (noLimite(g)) rodada(); // chegou no limite: se não houver outro igual abaixo dele, nasce o próximo
   return { nome: g.nome, link: st.convites[g.id].link };
 }
 
-// Qual grupo criar agora (null = nenhum): um grupo lotou e nenhum grupo aberto envia o mesmo que ele
+// Qual grupo criar agora (null = nenhum): um grupo chegou no limite e nenhum outro abaixo do limite envia o mesmo que ele
 function tipoParaCriar() {
   const mapa = destinos();
   st.substituidos ||= {};
-  const lotado = grupos.filter(g => !aberto(g) && !st.substituidos[g.id])
-    .find(g => !grupos.some(x => aberto(x) && assinatura(x, mapa) === assinatura(g, mapa)));
+  const lotado = grupos.filter(g => noLimite(g) && !st.substituidos[g.id])
+    .find(g => !grupos.some(x => !noLimite(x) && assinatura(x, mapa) === assinatura(g, mapa)));
   if (lotado) {
     const temas = temasDoGrupo(lotado, mapa);
     if (temas.length) return { de: lotado, temas };
     // Grupo sem tipo: o novo nasce com 1 a 3 tipos, do tipo que tem menos grupos abertos (empate: o mais escolhido)
-    const abertos = id => grupos.filter(x => aberto(x) && temasDoGrupo(x, mapa).includes(id)).length;
+    const abertos = id => grupos.filter(x => !noLimite(x) && temasDoGrupo(x, mapa).includes(id)).length;
     const tema = TEMAS().map(t => t.id).sort((a, b) => abertos(a) - abertos(b) || (st.escolhas[b] || 0) - (st.escolhas[a] || 0))[0];
     return { de: lotado, temas: PACOTES[tema] || [tema] };
   }
@@ -201,7 +206,7 @@ async function criarProximo(sock, lista, temas) {
   const ultimo = lista[lista.length - 1];
   const nome = `${baseAtual} #${ultimo.numero + 1}`;
   const g = await sock.groupCreate(nome, []);
-  log(`grupo lotado (${limite()} pessoas): criado "${nome}" (${temas.join(', ')})`);
+  log(`um grupo chegou a ${limite()} pessoas: criado "${nome}" (${temas.join(', ')})`);
   proprio.gruposMudaram(DONO);
   await espera(PAUSA_MS ? 3000 : 0);
   // Igual ao anterior: descrição e quem pode enviar
@@ -250,7 +255,7 @@ function resumo() {
   st ||= estado();
   const proprio = require('./whatsapp-proprio');
   return {
-    ativo: ligado(), nome: nomeBase() || baseAtual, nome_automatico: !nomeBase(), limite: limite(), conectado: proprio.status(DONO)?.conectado,
+    ativo: ligado(), nome: nomeBase() || baseAtual, nome_automatico: !nomeBase(), limite: limite(), maximo: MAXIMO_WHATSAPP, conectado: proprio.status(DONO)?.conectado,
     trabalhando: Boolean(trabalhando), erro: ultimoErro, pausado_ate: pausaAte > Date.now() ? new Date(pausaAte).toISOString() : null,
     lido_em: carregadoEm ? new Date(carregadoEm).toISOString() : null,
     grupos: grupos.map(g => ({ nome: g.nome, tipos: temasDoGrupo(g).map(id => TEMAS().find(t => t.id === id)?.nome).filter(Boolean), numero: g.numero, membros: g.membros, entradas: st.cliques[g.id] || 0, estimado: estimado(g),

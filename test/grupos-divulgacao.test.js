@@ -46,38 +46,39 @@ test('cada pacote tem de 1 a 3 tipos que existem', () => {
   }
 });
 
-test('lista só os grupos abertos com o que enviam; grupo lotado sai e nasce o próximo com os mesmos tipos', async () => {
+test('no limite nasce outro grupo com os mesmos tipos, mas o grupo só sai da lista quando não cabe mais ninguém', async () => {
   settings.set('grupos_auto_limite', '20');
   grupos = [
-    { id: '2@g.us', nome: '🛒 Ofertou! #2', admin: true, membros: 18 },  // recebe de tudo
-    { id: '3@g.us', nome: '🛒 Ofertou! #3', admin: true, membros: 15 },  // Tecnologia
-    { id: '11@g.us', nome: '🛒 Ofertou! #11', admin: true, membros: 20 }, // Moda, já lotado
+    { id: '2@g.us', nome: '🛒 Ofertou! #2', admin: true, membros: 18 },    // recebe de tudo
+    { id: '3@g.us', nome: '🛒 Ofertou! #3', admin: true, membros: 15 },    // Tecnologia
+    { id: '11@g.us', nome: '🛒 Ofertou! #11', admin: true, membros: 20 },  // Moda e Beleza, no limite
+    { id: '7@g.us', nome: '🛒 Ofertou! #7', admin: true, membros: 1024 },  // Tecnologia, sem lugar
   ];
-  settings.set('whatsapp_groups', JSON.stringify([{ id: '2@g.us', nome: '#2' }, { id: '3@g.us', nome: '#3', categorias: cats('tecnologia') }, { id: '11@g.us', nome: '#11', categorias: [...cats('moda'), ...cats('beleza')] }]));
+  settings.set('whatsapp_groups', JSON.stringify([{ id: '2@g.us', nome: '#2' }, { id: '3@g.us', nome: '#3', categorias: cats('tecnologia') },
+    { id: '11@g.us', nome: '#11', categorias: [...cats('moda'), ...cats('beleza')] }, { id: '7@g.us', nome: '#7', categorias: cats('tecnologia') }]));
   await gd.rodada();
-  // O #11 lotado de Moda e Beleza não tem outro aberto igual: nasce o #12 com os mesmos tipos e todas as lojas
+  // O #11 chegou no limite e não há outro igual abaixo dele: nasce o #12 com os mesmos tipos e todas as lojas.
+  // O #7 (Tecnologia) está cheio, mas o #3 também envia Tecnologia e está abaixo do limite: não cria.
   assert.deepEqual(criados, ['🛒 Ofertou! #12']);
   const novo = destinos().find(d => d.id === '900@g.us');
   assert.deepEqual(novo.categorias, [...cats('moda'), ...cats('beleza')]);
   assert.deepEqual(novo.lojas, tg.listarLojas().map(l => l.id));
-  assert.deepEqual(fotos.sort(), ['11@g.us', '2@g.us', '3@g.us', '900@g.us']);
   const lista = gd.paraPagina();
-  assert.deepEqual(lista.map(g => g.numero), [2, 3, 12], 'o lotado não aparece');
+  assert.deepEqual(lista.map(g => g.numero), [2, 3, 12, 11], 'o #11 no limite continua (depois dos abaixo do limite); o #7 com 1024 sai');
   assert.deepEqual(lista.find(g => g.numero === 3).tipos.map(t => t.nome), ['Tecnologia']);
   assert.deepEqual(lista.find(g => g.numero === 2).tipos, [], 'sem tipo: ofertas de tudo');
   assert.deepEqual(lista.find(g => g.numero === 12).tipos.map(t => t.nome), ['Moda', 'Beleza e saúde']);
-  assert.equal(gd.escolherGrupo(3).nome, '🛒 Ofertou! #3', 'vai para o grupo que tocou');
-  assert.equal(gd.escolherGrupo(11).nome, '🛒 Ofertou! #12', 'tocou num que lotou: vai para o aberto que envia o mesmo');
-  // O #2 (de tudo) lota: sai da lista e nasce um grupo com 1 a 3 tipos
+  assert.equal(gd.escolherGrupo(11).nome, '🛒 Ofertou! #11', 'no limite, ainda recebe quem escolher ele');
+  assert.equal(gd.escolherGrupo(7).nome, '🛒 Ofertou! #3', 'sem lugar: vai para o aberto que envia o mesmo');
+  // O #2 (de tudo) chega no limite: continua na lista e nasce um grupo com 1 a 3 tipos
   gd.escolherGrupo(2); gd.escolherGrupo(2);
-  assert.ok(!gd.paraPagina().some(g => g.numero === 2));
+  assert.ok(gd.paraPagina().some(g => g.numero === 2));
   await new Promise(r => setTimeout(r, 50));
   await gd.rodada();
   assert.equal(criados.length, 2);
-  const outro = destinos().find(d => d.id === '901@g.us');
-  assert.ok(outro.categorias.length > 0, 'nasce já com tipos');
+  assert.ok(destinos().find(d => d.id === '901@g.us').categorias.length > 0, 'nasce já com tipos');
   await gd.rodada();
-  assert.equal(criados.length, 2, 'não cria de novo para o mesmo grupo lotado');
+  assert.equal(criados.length, 2, 'não cria de novo para o mesmo grupo');
   const r = gd.resumo();
   assert.ok(r.grupos.every(g => g.foto && g.convite && g.temporarias));
   assert.ok(temporarias.every(([, s]) => s === 7 * 24 * 3600));

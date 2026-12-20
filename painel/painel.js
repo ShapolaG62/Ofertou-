@@ -1322,14 +1322,14 @@ async function carregarGruposAuto(d) {
     const partes = [];
     if (!r.ativo) partes.push('Desligada: os botões usam a lista da Página do grupo ou o link principal.');
     else if (!r.conectado) partes.push('O WhatsApp do site não está conectado: os botões usam a lista da Página do grupo ou o link principal.');
-    if (r.nome) partes.push(`Série: "${r.nome}"${r.nome_automatico ? ' (descoberta sozinha)' : ''}. Novo grupo quando a média passar de ${r.limite} pessoas.`);
+    if (r.nome) partes.push(`Série: "${r.nome}"${r.nome_automatico ? ' (descoberta sozinha)' : ''}. Quando um grupo passa de ${r.limite} pessoas, nasce outro igual; ele só sai da lista do site com ${r.maximo} (o máximo do WhatsApp).`);
     if (r.trabalhando) partes.push('Lendo os grupos, pedindo convites ou trocando fotos agora…');
     if (r.erro) partes.push(`Último problema: ${r.erro}`);
     if (r.lido_em) partes.push(`Lido em ${new Date(r.lido_em).toLocaleString('pt-BR')}.`);
     $('#grupos-auto-estado').textContent = partes.join(' ');
     $('#grupos-auto-body').innerHTML = r.grupos.length ? r.grupos.map(g => `<tr><td><b>${esc(g.nome)}</b><br><span class="hint" style="margin:0">${g.tipos?.length ? esc(g.tipos.join(', ')) : 'Recebe de tudo'}</span></td>
       <td class="num">${g.membros.toLocaleString('pt-BR')}</td><td class="num">${g.entradas.toLocaleString('pt-BR')}</td>
-      <td>${!g.convite ? '<span class="badge b-banned">Sem convite ainda</span>' : g.estimado >= r.limite ? '<span class="badge b-banned">Cheio</span>' : '<span class="badge b-active">Recebendo</span>'}${g.foto ? '' : ' <span class="hint" style="margin:0">foto da Capi pendente</span>'}${g.temporarias ? '' : ' <span class="hint" style="margin:0">mensagens temporárias pendentes</span>'}</td></tr>`).join('')
+      <td>${!g.convite ? '<span class="badge b-banned">Sem convite ainda</span>' : g.estimado >= r.maximo ? '<span class="badge b-banned">Lotado</span>' : g.estimado >= r.limite ? '<span class="badge b-active">Recebendo (passou do limite)</span>' : '<span class="badge b-active">Recebendo</span>'}${g.foto ? '' : ' <span class="hint" style="margin:0">foto da Capi pendente</span>'}${g.temporarias ? '' : ' <span class="hint" style="margin:0">mensagens temporárias pendentes</span>'}</td></tr>`).join('')
       : '<tr><td colspan="4" class="hint">Nenhum grupo com # encontrado neste número.</td></tr>';
   } catch { /* sem permissão */ }
 }
