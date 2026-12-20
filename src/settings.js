@@ -314,6 +314,10 @@ function getPublic() {
   pub.legal_documento = id.documento;
   pub.legal_endereco = id.endereco;
   pub.legal_pessoa_fisica = id.pessoaFisica ? '1' : ''; // texto, para a página de privacidade mostrar/esconder o aviso
+  // Botões "Grupo de ofertas": sempre pela página /grupo (lista dos grupos para escolher, src/grupos-divulgacao.js).
+  // Vale também para quem ainda tem o site.js antigo guardado no navegador, que usava este link direto.
+  const site = String(s.site_url || '').trim().replace(/\/+$/, '');
+  if (pub.whatsapp_link && /^https:\/\//i.test(site)) pub.whatsapp_link = `${site}/grupo`;
   return pub;
 }
 
