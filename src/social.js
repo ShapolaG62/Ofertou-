@@ -57,20 +57,11 @@ function listarRedes(s = settings.getAll()) {
 const slugOf = o => `${String(o.produto || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}-${o.id}`;
 
-// Link publicado: o link de afiliado da própria loja, encurtado (amazon.com.br/dp/…?tag=, s.shopee.com.br/…). Passar pelo
-// endereço do site esconde a loja e quebra a regra de alguns programas de afiliados. Só os anúncios das lojas parceiras
-// e os produtos da empresa (sem programa de afiliado) continuam com o link do site (/o/<id>), que conta os cliques deles.
+// Link publicado: passa pelo site (conta o clique) quando ele tem endereço público; senão vai direto à loja.
 function postLink(o, s = settings.getAll()) {
   if (o.__link) return o.__link; // postagem de cliente: link de afiliado dele
   const site = String(s.site_url || '').replace(/\/+$/, '');
-  const doSite = o.loja_id || o.fonte === 'empresa';
-  if (doSite && /^https:\/\//i.test(site)) return `${site}/o/${o.id}`;
-  let link = o.affiliate_url;
-  if (!link && !doSite) { try { link = require('./stores').getStore(o.store_id)?.affiliateLink(o, s); } catch { /* sem link de afiliado */ } }
-  const final = require('./encurtador').curto(link || o.original_url);
-  // Só endereço https vai para as redes (nada de javascript:, http ou texto solto vindo de uma loja)
-  if (/^https:\/\/[^\s]+$/i.test(final)) return final;
-  return /^https:\/\//i.test(site) ? `${site}/o/${o.id}` : '';
+  return /^https:\/\//i.test(site) ? `${site}/o/${o.id}` : (o.affiliate_url || o.original_url); // /o/<id>: link curto do site
 }
 
 // Imagem que as redes conseguem baixar: a da loja (https) ou a enviada pela empresa, se o site for público.

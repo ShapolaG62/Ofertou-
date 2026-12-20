@@ -274,10 +274,12 @@ function salvarConfig(id, body) {
 }
 
 // ── Link de afiliado de uma oferta para o cliente ────────────────────────────
-// Link usado nas postagens do cliente: o link de afiliado dele direto na loja, encurtado. Passar pelo site (/ir/...)
-// esconde a loja e quebra a regra de alguns programas de afiliados.
+// Link usado nas postagens do cliente: passa pelo site (/ir/...) para contar os cliques nas conquistas dele.
+// Só com o site num endereço público https; sem isso, vai direto para o link de afiliado.
 async function linkParaPostar(cid, o, s) {
-  return require('./encurtador').curto(await linkAfiliado(cid, o, s));
+  const site = String(settings.get('site_url') || '').trim().replace(/\/+$/, '');
+  if (/^https:\/\/[^\s/]+/i.test(site) && o && o.id) return `${site}/ir/${cid}-${o.id}`;
+  return linkAfiliado(cid, o, s);
 }
 
 async function linkAfiliado(clienteId, o, s = config(clienteId)) {

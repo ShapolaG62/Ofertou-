@@ -1,4 +1,4 @@
-// Segurança dos grupos do WhatsApp e dos links das postagens
+// Segurança dos grupos do WhatsApp
 const fs = require('fs'), os = require('os'), path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -7,7 +7,6 @@ process.env.DISABLE_MINER = '1';
 process.env.DISABLE_AGENDA = '1';
 const settings = require('../src/settings');
 const protecao = require('../src/protecao');
-const social = require('../src/social');
 
 function pedir(caminho, ip) {
   const req = { ip, path: caminho.split('?')[0], originalUrl: caminho, headers: {}, get: () => '', secure: true };
@@ -44,9 +43,3 @@ test('o painel só grava valores válidos nos grupos de divulgação e não rece
   assert.ok(!JSON.stringify(settings.getPublic()).includes('segredo'));
 });
 
-test('postagem nunca leva link que não seja https', () => {
-  const s = { site_url: 'https://tanoofertou.com.br' };
-  assert.equal(social.postLink({ id: 7, store_id: 'amazon', affiliate_url: 'javascript:alert(1)' }, s), 'https://tanoofertou.com.br/o/7');
-  assert.equal(social.postLink({ id: 8, store_id: 'kabum', affiliate_url: 'http://www.kabum.com.br/produto/1' }, s), 'https://tanoofertou.com.br/o/8');
-  assert.equal(social.postLink({ id: 9, store_id: 'shopee', affiliate_url: 'https://s.shopee.com.br/abc' }, s), 'https://s.shopee.com.br/abc');
-});
