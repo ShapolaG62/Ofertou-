@@ -70,11 +70,12 @@ const cliquesPorIp = new Map(); // ip → quando contou o último clique
 function contarClique(g, ip) {
   const agora = Date.now();
   if (ip) {
-    if (agora - (cliquesPorIp.get(ip) || 0) < CLIQUE_POR_IP_MS) return;
+    if (agora - (cliquesPorIp.get(ip) || 0) < CLIQUE_POR_IP_MS) return false;
     cliquesPorIp.set(ip, agora);
     if (cliquesPorIp.size > 50000) for (const [k, t] of cliquesPorIp) if (agora - t >= CLIQUE_POR_IP_MS) cliquesPorIp.delete(k);
   }
   st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
+  return true;
 }
 const criadosHoje = () => (st.criacoes || []).filter(t => Date.now() - t < 24 * 3600000);
 
@@ -112,12 +113,12 @@ function escolher(temaPedido = null, ip = null) {
   const lista = candidatos(tema, mapa);
   if (!lista.length) return null;
   const g = lista.reduce((a, b) => (estimado(b) < estimado(a) ? b : a));
-  contarClique(g, ip);
+  const contou = contarClique(g, ip);
   const chave = tema || 'geral';
   st.escolhas[chave] = (st.escolhas[chave] || 0) + 1;
   // Na média, os grupos deste tipo chegaram no limite: cria o próximo em segundo plano
   if (media(lista) >= limite()) { st.falta[chave] = (st.falta[chave] || 0) + 1; rodada(); }
-  guardar();
+  if (contou) guardar(); // clique repetido do mesmo aparelho não grava nada
   return { nome: g.nome, link: st.convites[g.id].link };
 }
 
@@ -150,8 +151,7 @@ function escolherGrupo(numero, ip = null) {
   let g = pedido && aberto(pedido) ? pedido : null;
   if (!g && pedido) g = grupos.filter(x => st.convites[x.id]?.link && aberto(x) && assinatura(x, mapa) === assinatura(pedido, mapa)).sort((a, b) => estimado(a) - estimado(b))[0];
   if (!g) return escolher(null, ip);
-  contarClique(g, ip);
-  guardar();
+  if (contarClique(g, ip)) guardar();
   if (noLimite(g)) rodada(); // chegou no limite: se não houver outro igual abaixo dele, nasce o próximo
   return { nome: g.nome, link: st.convites[g.id].link };
 }

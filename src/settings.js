@@ -326,6 +326,7 @@ function getForAdmin() {
   const s = getAll();
   const out = {};
   for (const key of Object.keys(DEFAULTS)) {
+    if (key === 'grupos_auto_estado') continue; // convites e contagens: só o servidor usa
     if (SECRET_KEYS.includes(key)) out[`${key}_set`] = Boolean(s[key]);
     else out[key] = s[key] ?? '';
   }
@@ -340,6 +341,10 @@ function updateFromAdmin(updates) {
     let value = typeof raw === 'string' ? raw.trim() : raw;
     if (['stores_enabled', 'whatsapp_groups', 'agenda_redes'].includes(key) && typeof value === 'object') value = JSON.stringify(value);
     if (SECRET_KEYS.includes(key) && !value) continue;
+    // Grupos de divulgação: só valores válidos (src/grupos-divulgacao.js)
+    if (key === 'grupos_auto_ativo') value = String(value) === '0' ? '0' : '1';
+    if (key === 'grupos_auto_limite') value = String(Math.min(Math.max(parseInt(value, 10) || 250, 20), 1000));
+    if (key === 'grupos_auto_nome') value = String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 90);
     set(key, value);
     changed.push(key);
   }

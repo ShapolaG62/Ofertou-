@@ -10,7 +10,10 @@ const db = require('./db');
 const BLOQUEIO_MS = 24 * 3600000;
 const JANELA_ARMADILHA_MS = 10 * 60000;
 const TOQUES_PARA_BLOQUEAR = 3;     // 3 endereços de invasão em 10 min = robô
-const API_MAX_POR_MIN = 600;        // pedidos às APIs por IP por minuto (o site usa bem menos)
+const API_MAX_POR_MIN = 600;
+const GRUPO_MAX_POR_MIN = 60;         // entradas e fotos dos grupos do WhatsApp por IP por minuto (uma pessoa abre poucas)
+const ROTAS_GRUPO = /^\/(grupo\/(entrar|foto\/)|g\/[^/]+\/entrar)/i;
+const grupoHits = new Map();        // pedidos às APIs por IP por minuto (o site usa bem menos)
 
 // Endereços que só um robô de invasão procura (o Ofertou! não tem nenhum deles)
 const ARMADILHA = [
@@ -93,6 +96,18 @@ function middleware(req, res, next) {
     if (!adminLogado()) tocouArmadilha(ip, url, ataque ? 'ataque escrito no endereço' : 'procurou arquivos de invasão');
     return res.status(404).type('text/plain').send('Não encontrado');
   }
+  // Grupos: robô que abre o link de entrar sem parar é freado (cada entrada grava a contagem e pode buscar a foto no WhatsApp)
+  if (ROTAS_GRUPO.test(req.path)) {
+    const agora = Date.now();
+    let g = grupoHits.get(ip);
+    if (!g || agora - g.inicio >= 60000) { g = { inicio: agora, n: 0 }; grupoHits.set(ip, g); }
+    g.n++;
+    if (g.n > GRUPO_MAX_POR_MIN && !adminLogado()) {
+      if (g.n > GRUPO_MAX_POR_MIN * 5) bloquear(ip, `mais de ${GRUPO_MAX_POR_MIN * 5} entradas nos grupos em 1 minuto`, url);
+      res.setHeader('Retry-After', '60');
+      return res.status(429).type('text/plain').send('Muitos pedidos seguidos. Espere um minuto e tente de novo.');
+    }
+  }
   if (req.path.startsWith('/api/') && !/^\/api\/img\//.test(req.path)) {
     const agora = Date.now();
     let h = apiHits.get(ip);
@@ -113,10 +128,11 @@ setInterval(() => {
   for (const [ip, b] of bloqueados) if (b.ate <= agora) bloqueados.delete(ip);
   for (const [ip, l] of armadilha) if (!l.some(t => agora - t < JANELA_ARMADILHA_MS)) armadilha.delete(ip);
   for (const [ip, h] of apiHits) if (agora - h.inicio >= 60000) apiHits.delete(ip);
+  for (const [ip, h] of grupoHits) if (agora - h.inicio >= 60000) grupoHits.delete(ip);
 }, 10 * 60000).unref();
 
 const listaBloqueados = () => [...bloqueados].filter(([, b]) => b.ate > Date.now()).map(([ip, b]) => ({ ip, motivo: b.motivo, ate: new Date(b.ate).toISOString() }));
 const desbloquear = ip => bloqueados.delete(String(ip));
-const _paraTestes = () => { armadilha.clear(); bloqueados.clear(); apiHits.clear(); };
+const _paraTestes = () => { armadilha.clear(); bloqueados.clear(); apiHits.clear(); grupoHits.clear(); };
 
 module.exports = { middleware, bloquear, estaBloqueado, listaBloqueados, desbloquear, ARMADILHA, ATAQUE_NA_URL, _paraTestes };

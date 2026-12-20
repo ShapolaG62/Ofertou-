@@ -67,7 +67,10 @@ function postLink(o, s = settings.getAll()) {
   if (doSite && /^https:\/\//i.test(site)) return `${site}/o/${o.id}`;
   let link = o.affiliate_url;
   if (!link && !doSite) { try { link = require('./stores').getStore(o.store_id)?.affiliateLink(o, s); } catch { /* sem link de afiliado */ } }
-  return require('./encurtador').curto(link || o.original_url);
+  const final = require('./encurtador').curto(link || o.original_url);
+  // Só endereço https vai para as redes (nada de javascript:, http ou texto solto vindo de uma loja)
+  if (/^https:\/\/[^\s]+$/i.test(final)) return final;
+  return /^https:\/\//i.test(site) ? `${site}/o/${o.id}` : '';
 }
 
 // Imagem que as redes conseguem baixar: a da loja (https) ou a enviada pela empresa, se o site for público.
