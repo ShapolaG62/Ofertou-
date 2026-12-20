@@ -3,7 +3,7 @@
 // exato e o que ele envia; a pessoa toca no que quer (/grupo/entrar?g=<número>). Sem ela, um botão "Entrar no grupo"
 // leva ao próximo grupo da lista da Página do grupo (src/grupos-convite.js).
 // site: false na página do cliente da ferramenta (/g/<endereço>), sem a marca do Ofertou! no topo.
-// Segue o tema do site (claro, escuro ou o do aparelho: public/js/tema.js). Botão Voltar no topo.
+// Segue o tema do site (claro, escuro ou o do aparelho: public/js/tema.js). Abre na mesma aba (sem botão Voltar: vale o do navegador).
 // Com o Pixel da Meta configurado no painel, registra a visita (PageView) e o clique no grupo (Lead).
 const ICONE_WA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 13.9c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>';
 const h = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -43,13 +43,9 @@ ${pixelJs}
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; font-family: Figtree, system-ui, sans-serif; color: var(--texto);
     background: radial-gradient(800px 420px at 85% -10%, var(--fundo2), transparent 65%), var(--fundo); }
-  .topo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+  .topo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
     background: color-mix(in srgb, var(--fundo) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--borda); }
-  .voltar { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px 8px 10px; border-radius: 999px; border: 1px solid var(--borda);
-    background: var(--cartao); color: var(--texto); font: 800 15px Figtree, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
-  .voltar svg { width: 20px; height: 20px; }
-  .voltar:hover, .voltar:focus-visible { border-color: var(--verde); outline: none; }
-  .marca { margin-left: auto; font-weight: 900; font-size: 17px; color: var(--texto); text-decoration: none; }
+  .marca { font-weight: 900; font-size: 17px; color: var(--texto); text-decoration: none; }
   .marca em { font-style: normal; color: var(--verde); }
   main { width: min(560px, 100%); margin: 0 auto; padding: 22px 16px 40px; display: grid; gap: 18px; }
   .chamada { display: grid; justify-items: center; text-align: center; gap: 10px; }
@@ -89,7 +85,6 @@ ${pixelJs}
   small { display: block; text-align: center; color: var(--suave); font-size: 12.5px; line-height: 1.5; }
 </style></head><body>
 <header class="topo">
-  <a class="voltar" href="/" id="voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Voltar</a>
   ${site ? '<a class="marca" href="/">Ofertou<em>!</em></a>' : ''}
 </header>
 <main>
@@ -112,10 +107,6 @@ ${pixelJs}
 <script>
   // Aberta dentro de um quadro (a central de quem está logado): sai dele, porque o convite do WhatsApp não abre em quadro
   try { if (window.top !== window) window.top.location.href = location.href; } catch (x) {}
-  // Voltar: para a página anterior do próprio site; aberto direto (link na bio, anúncio), vai para o início
-  document.getElementById('voltar').addEventListener('click', function (e) {
-    try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } } catch (x) {}
-  });
 ${pixel ? "  document.querySelectorAll('.entrar').forEach(function (a) { a.addEventListener('click', function () { try { fbq('track', 'Lead'); } catch (e) {} }); });\n" : ''}</script>
 </body></html>`;
 }
