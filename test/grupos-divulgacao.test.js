@@ -70,11 +70,17 @@ test('no limite nasce outro grupo com os mesmos tipos, mas o grupo só sai da li
   assert.deepEqual(lista.find(g => g.numero === 12).tipos.map(t => t.nome), ['Moda', 'Beleza e saúde']);
   assert.equal(gd.escolherGrupo(11).nome, '🛒 Ofertou! #11', 'no limite, ainda recebe quem escolher ele');
   assert.equal(gd.escolherGrupo(7).nome, '🛒 Ofertou! #3', 'sem lugar: vai para o aberto que envia o mesmo');
-  // O #2 (de tudo) chega no limite: continua na lista e nasce um grupo com 1 a 3 tipos
-  gd.escolherGrupo(2); gd.escolherGrupo(2);
-  assert.ok(gd.paraPagina().some(g => g.numero === 2));
+  assert.ok(lista.every(g => g.foto === `/grupo/foto/${g.numero}.jpg`), 'cada grupo com a foto dele');
+  assert.equal(lista.find(g => g.numero === 12).nome, '🛒 Ofertou! #12', 'nome exato do grupo');
+  // Cliques não lotam nem criam grupo: só a contagem real do WhatsApp
+  for (let i = 0; i < 50; i++) gd.escolherGrupo(2);
   await new Promise(r => setTimeout(r, 50));
   await gd.rodada();
+  assert.equal(criados.length, 1, 'abrir o link muitas vezes não cria grupo');
+  // O #2 (de tudo) chega de verdade no limite: continua na lista e nasce um grupo com 1 a 3 tipos
+  grupos.find(g => g.id === '2@g.us').membros = 20;
+  await gd.rodada();
+  assert.ok(gd.paraPagina().some(g => g.numero === 2));
   assert.equal(criados.length, 2);
   assert.ok(destinos().find(d => d.id === '901@g.us').categorias.length > 0, 'nasce já com tipos');
   await gd.rodada();
@@ -82,6 +88,13 @@ test('no limite nasce outro grupo com os mesmos tipos, mas o grupo só sai da li
   const r = gd.resumo();
   assert.ok(r.grupos.every(g => g.foto && g.convite && g.temporarias));
   assert.ok(temporarias.every(([, s]) => s === 7 * 24 * 3600));
+});
+
+test('o mesmo aparelho conta um clique a cada 30 minutos', () => {
+  const antes = gd.resumo().grupos.find(g => g.numero === 3).entradas;
+  gd.escolherGrupo(3, '200.1.1.1'); gd.escolherGrupo(3, '200.1.1.1'); gd.escolherGrupo(3, '200.1.1.1');
+  gd.escolherGrupo(3, '200.1.1.2');
+  assert.equal(gd.resumo().grupos.find(g => g.numero === 3).entradas, antes + 2);
 });
 
 test('com a distribuição desligada, o botão continua com o link de antes', () => {

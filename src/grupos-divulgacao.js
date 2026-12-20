@@ -61,6 +61,23 @@ function daSerie(lista, base = baseDa(lista)) {
 // Gente em cada grupo: o que o WhatsApp informou na última leitura + quem clicou depois dela
 const estimado = g => g.membros + (st?.cliques[g.id] || 0);
 
+// ── Proteção: os cliques só servem para dividir as pessoas entre os grupos. Lotar, sair da lista e criar grupo novo
+// dependem só da contagem real do WhatsApp; assim, ninguém faz o site criar grupos (e arriscar o número) abrindo o
+// link muitas vezes. Cada aparelho (IP) conta um clique a cada 30 minutos, e no máximo 3 grupos novos por dia.
+const CLIQUE_POR_IP_MS = 30 * 60000;
+const CRIAR_MAX_DIA = 3;
+const cliquesPorIp = new Map(); // ip → quando contou o último clique
+function contarClique(g, ip) {
+  const agora = Date.now();
+  if (ip) {
+    if (agora - (cliquesPorIp.get(ip) || 0) < CLIQUE_POR_IP_MS) return;
+    cliquesPorIp.set(ip, agora);
+    if (cliquesPorIp.size > 50000) for (const [k, t] of cliquesPorIp) if (agora - t >= CLIQUE_POR_IP_MS) cliquesPorIp.delete(k);
+  }
+  st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
+}
+const criadosHoje = () => (st.criacoes || []).filter(t => Date.now() - t < 24 * 3600000);
+
 // ── Tipos de produto (os mesmos dos Grupos de destino, src/temas-grupos.js) ──
 const TEMAS = () => require('./temas-grupos').listar();
 // Grupo novo de um tipo: vem com ele e com os parecidos (1 a 3 tipos)
@@ -83,10 +100,10 @@ function candidatos(tema, mapa = destinos()) {
   const servem = prontos.filter(g => { const t = temasDoGrupo(g, mapa); return !t.length || t.includes(tema); });
   return servem.length ? servem : prontos;
 }
-const media = lista => (lista.length ? lista.reduce((a, g) => a + estimado(g), 0) / lista.length : 0);
+const media = lista => (lista.length ? lista.reduce((a, g) => a + g.membros, 0) / lista.length : 0); // contagem real
 
 // Quem clicou agora: o grupo com menos gente entre os que servem (empate: o de número menor). null = sem grupo pronto.
-function escolher(temaPedido = null) {
+function escolher(temaPedido = null, ip = null) {
   if (!ligado()) return null;
   st ||= estado();
   if (Date.now() - carregadoEm > ATUALIZAR_MS) rodada();
@@ -95,7 +112,7 @@ function escolher(temaPedido = null) {
   const lista = candidatos(tema, mapa);
   if (!lista.length) return null;
   const g = lista.reduce((a, b) => (estimado(b) < estimado(a) ? b : a));
-  st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
+  contarClique(g, ip);
   const chave = tema || 'geral';
   st.escolhas[chave] = (st.escolhas[chave] || 0) + 1;
   // Na média, os grupos deste tipo chegaram no limite: cria o próximo em segundo plano
@@ -106,9 +123,9 @@ function escolher(temaPedido = null) {
 
 // Cabe mais gente? O WhatsApp aceita até 1024 pessoas por grupo; só aí o grupo sai da lista
 const MAXIMO_WHATSAPP = 1024;
-const aberto = g => estimado(g) < MAXIMO_WHATSAPP;
+const aberto = g => g.membros < MAXIMO_WHATSAPP;
 // Já passou do limite do painel (250)? Então é hora de existir outro grupo igual
-const noLimite = g => estimado(g) >= limite();
+const noLimite = g => g.membros >= limite();
 const assinatura = (g, mapa) => temasDoGrupo(g, mapa).sort().join(',');
 
 // Lista da página /grupo: os grupos com convite em que ainda cabe gente, com o que cada um envia
@@ -119,24 +136,31 @@ function paraPagina() {
   const mapa = destinos();
   // Os que ainda não chegaram no limite vêm primeiro, para os grupos novos encherem
   return grupos.filter(g => st.convites[g.id]?.link && aberto(g)).sort((a, b) => noLimite(a) - noLimite(b) || a.numero - b.numero).map(g => ({
-    numero: g.numero, nome: g.nome,
+    numero: g.numero, nome: g.nome, foto: `/grupo/foto/${g.numero}.jpg`,
     tipos: temasDoGrupo(g, mapa).map(id => TEMAS().find(t => t.id === id)).filter(Boolean).map(t => ({ icone: t.icone, nome: t.nome })),
   }));
 }
 
 // A pessoa tocou num grupo da lista. Lotou de vez nesse meio-tempo (ou não existe): vai para um aberto que envia o mesmo.
-function escolherGrupo(numero) {
+function escolherGrupo(numero, ip = null) {
   if (!ligado()) return null;
   st ||= estado();
   const mapa = destinos();
   const pedido = grupos.find(g => g.numero === Number(numero) && st.convites[g.id]?.link);
   let g = pedido && aberto(pedido) ? pedido : null;
   if (!g && pedido) g = grupos.filter(x => st.convites[x.id]?.link && aberto(x) && assinatura(x, mapa) === assinatura(pedido, mapa)).sort((a, b) => estimado(a) - estimado(b))[0];
-  if (!g) return escolher(null);
-  st.cliques[g.id] = (st.cliques[g.id] || 0) + 1;
+  if (!g) return escolher(null, ip);
+  contarClique(g, ip);
   guardar();
   if (noLimite(g)) rodada(); // chegou no limite: se não houver outro igual abaixo dele, nasce o próximo
   return { nome: g.nome, link: st.convites[g.id].link };
+}
+
+// Foto do grupo (a que está no WhatsApp, guardada em disco por 24 horas); null = usar a da Capi. Só grupos da série.
+async function fotoDoGrupo(numero) {
+  const g = grupos.find(x => x.numero === Number(numero));
+  if (!g) return null;
+  try { return await require('./whatsapp-proprio').foto(DONO, g.id); } catch { return null; }
 }
 
 // Qual grupo criar agora (null = nenhum): um grupo chegou no limite e nenhum outro abaixo do limite envia o mesmo que ele
@@ -190,7 +214,7 @@ async function rodar() {
       if (codigo) { st.convites[g.id] = { link: `https://chat.whatsapp.com/${codigo}`, em: Date.now() }; guardar(); }
       await espera(PAUSA_MS ? 1500 : 0);
     }
-    const novo = tipoParaCriar();
+    const novo = criadosHoje().length < CRIAR_MAX_DIA ? tipoParaCriar() : null;
     if (novo) { await criarProximo(sock, lista, novo.temas); if (novo.de) st.substituidos[novo.de.id] = true; guardar(); }
     await trocarFotos(sock);
     await ligarTemporarias(sock);
@@ -202,6 +226,7 @@ async function rodar() {
 }
 
 async function criarProximo(sock, lista, temas) {
+  st.criacoes = [...criadosHoje(), Date.now()];
   const proprio = require('./whatsapp-proprio');
   const ultimo = lista[lista.length - 1];
   const nome = `${baseAtual} #${ultimo.numero + 1}`;
@@ -273,4 +298,4 @@ function iniciar() {
 
 const _paraTestes = ({ lista, estado: e, pausa } = {}) => { if (pausa !== undefined) PAUSA_MS = pausa; if (lista) { grupos = lista; carregadoEm = Date.now(); } if (e) st = { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, ...e }; };
 
-module.exports = { escolher, escolherGrupo, paraPagina, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, _paraTestes };
+module.exports = { escolher, escolherGrupo, paraPagina, fotoDoGrupo, FOTO, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, _paraTestes };

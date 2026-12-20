@@ -1329,7 +1329,7 @@ async function carregarGruposAuto(d) {
     $('#grupos-auto-estado').textContent = partes.join(' ');
     $('#grupos-auto-body').innerHTML = r.grupos.length ? r.grupos.map(g => `<tr><td><b>${esc(g.nome)}</b><br><span class="hint" style="margin:0">${g.tipos?.length ? esc(g.tipos.join(', ')) : 'Recebe de tudo'}</span></td>
       <td class="num">${g.membros.toLocaleString('pt-BR')}</td><td class="num">${g.entradas.toLocaleString('pt-BR')}</td>
-      <td>${!g.convite ? '<span class="badge b-banned">Sem convite ainda</span>' : g.estimado >= r.maximo ? '<span class="badge b-banned">Lotado</span>' : g.estimado >= r.limite ? '<span class="badge b-active">Recebendo (passou do limite)</span>' : '<span class="badge b-active">Recebendo</span>'}${g.foto ? '' : ' <span class="hint" style="margin:0">foto da Capi pendente</span>'}${g.temporarias ? '' : ' <span class="hint" style="margin:0">mensagens temporárias pendentes</span>'}</td></tr>`).join('')
+      <td>${!g.convite ? '<span class="badge b-banned">Sem convite ainda</span>' : g.membros >= r.maximo ? '<span class="badge b-banned">Lotado</span>' : g.membros >= r.limite ? '<span class="badge b-active">Recebendo (passou do limite)</span>' : '<span class="badge b-active">Recebendo</span>'}${g.foto ? '' : ' <span class="hint" style="margin:0">foto da Capi pendente</span>'}${g.temporarias ? '' : ' <span class="hint" style="margin:0">mensagens temporárias pendentes</span>'}</td></tr>`).join('')
       : '<tr><td colspan="4" class="hint">Nenhum grupo com # encontrado neste número.</td></tr>';
   } catch { /* sem permissão */ }
 }

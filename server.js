@@ -206,13 +206,20 @@ app.get(['/grupo', '/grupos'], (req, res) => {
   const grupos = require('./src/grupos-divulgacao').paraPagina();
   res.type('html').send(require('./src/paginas/grupo').pagina(require('./src/settings').getAll(), total, { grupos }));
 });
+// Foto de cada grupo da lista (a do WhatsApp; sem ela, a da Capi). Só pelo número da série: nada do WhatsApp fica exposto.
+app.get('/grupo/foto/:numero(\\d{1,4}).jpg', async (req, res) => {
+  const gd = require('./src/grupos-divulgacao');
+  const arquivo = await gd.fotoDoGrupo(Number(req.params.numero)).catch(() => null);
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.sendFile(arquivo || gd.FOTO);
+});
 app.get('/grupo/entrar', (req, res) => {
   // Primeiro os grupos de divulgação ("Nome #1", "#2"...), o de menos gente; sem eles, a lista da Página do grupo
   // ?g=<número>: o grupo que a pessoa tocou na lista; ?tipo=: link antigo por tipo de produto
   const gd = require('./src/grupos-divulgacao');
   const numero = /^\d{1,4}$/.test(String(req.query.g || '')) ? Number(req.query.g) : null;
   const tema = typeof req.query.tipo === 'string' ? req.query.tipo.slice(0, 30) : null;
-  const g = (numero ? gd.escolherGrupo(numero) : gd.escolher(tema)) || require('./src/grupos-convite').proximo();
+  const g = (numero ? gd.escolherGrupo(numero, req.ip) : gd.escolher(tema, req.ip)) || require('./src/grupos-convite').proximo();
   res.set('Cache-Control', 'no-store');
   res.redirect(302, g ? g.link : '/');
 });
@@ -225,7 +232,7 @@ app.get('/g/:slug', (req, res) => {
   const total = gc.resumo(cid).reduce((a, g) => a + g.entradas, 0);
   res.set('Cache-Control', 'no-store');
   res.type('html').send(require('./src/paginas/grupo').pagina(require('./src/clientes').config(cid), total, {
-    entrar: `/g/${encodeURIComponent(req.params.slug)}/entrar`, tituloPadrao: 'Entre no nosso grupo de ofertas',
+    entrar: `/g/${encodeURIComponent(req.params.slug)}/entrar`, tituloPadrao: 'Entre no nosso grupo de ofertas', site: false,
   }));
 });
 app.get('/g/:slug/entrar', (req, res) => {
