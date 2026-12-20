@@ -24,8 +24,9 @@
   const tem = id => areas.some(a => a.id === id);
   const caminhoDe = u => u.pathname + u.search + u.hash;
 
-  // Links que continuam abrindo como antes: saída para as lojas, arquivos e downloads
-  const foraDaCentral = p => /^\/(ir|oferta|o|g|api|uploads|images|css|js|extensao)(\/|$)/.test(p) || /\.[a-z0-9]+$/i.test(p);
+  // Links que continuam abrindo como antes: saída para as lojas, arquivos e downloads, e a lista dos grupos do WhatsApp
+  // (o convite do WhatsApp não abre dentro de um quadro: "chat.whatsapp.com recusou a conexão")
+  const foraDaCentral = p => /^\/(ir|oferta|o|g|grupo|grupos|api|uploads|images|css|js|extensao)(\/|$)/.test(p) || /\.[a-z0-9]+$/i.test(p);
   // Páginas que levam a pagamento ou login em outro site, que não abrem dentro de um quadro
   const guiaInteira = p => /^\/assinar(\/|$)/.test(p) || /^\/api\/conta\/google/.test(p);
 

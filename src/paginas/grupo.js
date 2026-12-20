@@ -14,7 +14,7 @@ function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no g
   const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
   const pixel = /^\d{6,20}$/.test(String(s.grupo_pixel_meta || '').trim()) ? String(s.grupo_pixel_meta).trim() : '';
   const pixelJs = pixel ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixel}');fbq('track','PageView');</script>` : '';
-  const cartao = g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" rel="nofollow noopener">
+  const cartao = g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" target="_top" rel="nofollow noopener">
       <span class="foto"><img src="${h(g.foto || '/images/capi-grupo.jpg')}" alt="" width="64" height="64" loading="lazy" decoding="async"><span class="selo">${ICONE_WA}</span></span>
       <span class="info">
         <b class="nome">${h(g.nome || `Grupo ${g.numero}`)}</b>
@@ -106,10 +106,12 @@ ${pixelJs}
     <li><span>✅</span> Preço conferido várias vezes por dia</li>
     <li><span>🛒</span> Mercado Livre, Amazon, Shopee, Magalu e mais</li>
   </ul>
-  <a class="btn entrar" href="${h(entrar)}" id="entrar" rel="nofollow noopener">${ICONE_WA}Entrar no grupo</a>`}
+  <a class="btn entrar" href="${h(entrar)}" id="entrar" target="_top" rel="nofollow noopener">${ICONE_WA}Entrar no grupo</a>`}
   <small>Você vai para o WhatsApp. Sem spam: só ofertas, e você sai quando quiser.</small>
 </main>
 <script>
+  // Aberta dentro de um quadro (a central de quem está logado): sai dele, porque o convite do WhatsApp não abre em quadro
+  try { if (window.top !== window) window.top.location.href = location.href; } catch (x) {}
   // Voltar: para a página anterior do próprio site; aberto direto (link na bio, anúncio), vai para o início
   document.getElementById('voltar').addEventListener('click', function (e) {
     try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); } } catch (x) {}
