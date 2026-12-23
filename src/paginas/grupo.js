@@ -8,12 +8,20 @@
 const ICONE_WA = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.4 13.9c-.2.6-1.3 1.2-1.8 1.3-.5.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.5-4-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.6-.1 1.2z"/></svg>';
 const h = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// Pixel da Meta de quem cuida dos anúncios do Ofertou!: vale quando o campo do painel está vazio. Só na página do site (as
+// páginas /g/ dos clientes usam o pixel de cada um).
+const PIXEL_DO_SITE = '1157256280424419';
+
 function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no grupo de ofertas do Ofertou!', grupos = null, site = true } = {}) {
   const lista = grupos && grupos.length ? grupos : null;
   const titulo = s.grupo_titulo || tituloPadrao;
   const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
-  const pixel = /^\d{6,20}$/.test(String(s.grupo_pixel_meta || '').trim()) ? String(s.grupo_pixel_meta).trim() : '';
-  const pixelJs = pixel ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixel}');fbq('track','PageView');</script>` : '';
+  const informado = String(s.grupo_pixel_meta || '').trim() || (site ? PIXEL_DO_SITE : '');
+  const pixel = /^\d{6,20}$/.test(informado) ? informado : '';
+  const pixelJs = pixel ? `<!-- Meta Pixel Code -->
+<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixel}');fbq('track','PageView');</script>
+<!-- End Meta Pixel Code -->` : '';
+  const pixelSemJs = pixel ? `<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${pixel}&amp;ev=PageView&amp;noscript=1"></noscript>` : '';
   const cartao = g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" target="_top" rel="nofollow noopener">
       <span class="foto"><img src="${h(g.foto || '/images/capi-grupo.jpg')}" alt="" width="64" height="64" loading="lazy" decoding="async"><span class="selo">${ICONE_WA}</span></span>
       <span class="info">
@@ -24,6 +32,7 @@ function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no g
       </span>
     </a>`;
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+${pixelJs}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${h(titulo)}</title>
 <meta name="description" content="${h(texto)}">
@@ -32,7 +41,6 @@ function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no g
 <link rel="icon" href="/images/favicon-32x32.png">
 <script src="/js/tema.js?v=20261335"></script>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800;900&display=swap" rel="stylesheet">
-${pixelJs}
 <style>
   :root { --fundo: #f5f8f6; --fundo2: #e9f6ee; --cartao: #ffffff; --borda: #dfe8e3; --texto: #10201a; --suave: #5b6d64; --chip: #eef4f0;
     --verde: #1fa855; --verde-forte: #148a43; --verde-claro: rgba(31,168,85,.12); --sombra: 0 6px 22px rgba(16,32,26,.08); color-scheme: light; }
@@ -83,7 +91,7 @@ ${pixelJs}
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   li { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--borda); font-weight: 700; font-size: 15px; }
   small { display: block; text-align: center; color: var(--suave); font-size: 12.5px; line-height: 1.5; }
-</style></head><body>
+</style></head><body>${pixelSemJs}
 <header class="topo">
   ${site ? '<a class="marca" href="/">Ofertou<em>!</em></a>' : ''}
 </header>
