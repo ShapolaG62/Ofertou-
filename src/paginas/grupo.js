@@ -18,10 +18,24 @@ function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no g
   const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
   const informado = String(s.grupo_pixel_meta || '').trim() || (site ? PIXEL_DO_SITE : '');
   const pixel = /^\d{6,20}$/.test(informado) ? informado : '';
+  // Código do Meta exatamente como o Gerenciador de Eventos entrega; sai no começo do <head>
   const pixelJs = pixel ? `<!-- Meta Pixel Code -->
-<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixel}');fbq('track','PageView');</script>
+<script>
+!function(f,b,e,v,n,t,s)
+{if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];
+s.parentNode.insertBefore(t,s)}(window, document,'script',
+'https://connect.facebook.net/en_US/fbevents.js');
+fbq('init', '${pixel}');
+fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+src="https://www.facebook.com/tr?id=${pixel}&ev=PageView&noscript=1"
+/></noscript>
 <!-- End Meta Pixel Code -->` : '';
-  const pixelSemJs = pixel ? `<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${pixel}&amp;ev=PageView&amp;noscript=1"></noscript>` : '';
   const cartao = g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" target="_top" rel="nofollow noopener">
       <span class="foto"><img src="${h(g.foto || '/images/capi-grupo.jpg')}" alt="" width="64" height="64" loading="lazy" decoding="async"><span class="selo">${ICONE_WA}</span></span>
       <span class="info">
@@ -91,7 +105,7 @@ ${pixelJs}
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   li { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--cartao); border: 1px solid var(--borda); font-weight: 700; font-size: 15px; }
   small { display: block; text-align: center; color: var(--suave); font-size: 12.5px; line-height: 1.5; }
-</style></head><body>${pixelSemJs}
+</style></head><body>
 <header class="topo">
   ${site ? '<a class="marca" href="/">Ofertou<em>!</em></a>' : ''}
 </header>
