@@ -529,6 +529,25 @@ test('lojas na escolha automática: só o que algum grupo recebe, e cada grupo n
   assert.deepEqual([a, b].sort(), [ml, shp].sort());
 });
 
+test('rodízio por tipo: quem está há mais tempo sem receber vai primeiro, e a mesma oferta vale por dois grupos iguais', async () => {
+  limpar();
+  settings.set('whatsapp_groups', JSON.stringify([
+    { id: 'tec1@g.us', nome: 'Tec 1', categorias: ['audio_tv'] }, { id: 'tec2@g.us', nome: 'Tec 2', categorias: ['audio_tv'] },
+    { id: 'coz@g.us', nome: 'Cozinha', categorias: ['cozinha'] }, { id: 'pet@g.us', nome: 'Pets', categorias: ['pets'] },
+  ]));
+  const barata = { preco_atual: 50, preco_anterior: 100, desconto_pct: 50, store_id: 'shopee' };
+  const tec = [oferta({ ...barata, produto: 'Fone de ouvido bluetooth modelo delta', categoria: 'audio_tv' }), oferta({ ...barata, produto: 'Caixa de som portatil modelo epsilon', categoria: 'audio_tv' })];
+  const coz = oferta({ ...barata, produto: 'Panela antiaderente grande modelo zeta', categoria: 'cozinha' });
+  const pet = oferta({ ...barata, produto: 'Cama macia para cachorro modelo eta', categoria: 'pets' });
+  await busca.atualizar();
+  const enviar = (grupo, cat) => db.run(`INSERT INTO envio_grupo (token, offer_id, categoria, grupo_id, situacao) VALUES (?, 1, ?, ?, 'enviado')`, `rod-${grupo}`, cat, grupo);
+  enviar('tec1@g.us', 'audio_tv'); enviar('tec2@g.us', 'audio_tv'); enviar('coz@g.us', 'cozinha');
+  const s = settings.getAll();
+  const ids = agenda.melhoresOfertas(3, new Set(), null, s, { soTemas: true });
+  assert.equal(ids[0], pet, 'Pets ainda não recebeu nada: é o primeiro');
+  assert.ok(ids.includes(coz) && ids.filter(id => tec.includes(id)).length === 1, 'em 3 ofertas, os 4 grupos recebem');
+});
+
 test('foto recusada: nada vai ao grupo, entra a oferta seguinte e não vira erro', async () => {
   limpar();
   fotoFalha = url => url.includes('magalu');

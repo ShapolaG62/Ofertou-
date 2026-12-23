@@ -81,18 +81,54 @@ const criadosHoje = () => (st.criacoes || []).filter(t => Date.now() - t < 24 * 
 
 // ── Tipos de produto (os mesmos dos Grupos de destino, src/temas-grupos.js) ──
 const TEMAS = () => require('./temas-grupos').listar();
-// Grupo novo de um tipo: vem com ele e com os parecidos (1 a 3 tipos)
+// Grupo novo de um tipo: vem só com ele ou com os que combinam
 const PACOTES = {
-  tecnologia: ['tecnologia'], casa: ['casa', 'alimentos', 'ferramentas'], automoveis: ['automoveis', 'ferramentas'],
-  moda: ['moda', 'beleza'], beleza: ['beleza', 'moda'], esporte: ['esporte', 'moda'], bebes: ['bebes', 'casa'],
-  pets: ['pets', 'casa'], ferramentas: ['ferramentas', 'automoveis', 'casa'], alimentos: ['alimentos', 'casa'],
+  tecnologia: ['tecnologia'], casa: ['casa', 'alimentos'], automoveis: ['automoveis', 'ferramentas'],
+  moda: ['moda', 'beleza'], beleza: ['beleza', 'moda'], esporte: ['esporte'], bebes: ['bebes'],
+  pets: ['pets'], ferramentas: ['ferramentas', 'automoveis'], alimentos: ['alimentos', 'casa'],
 };
+// Divisão dos grupos que recebiam de tudo (na ordem do número): um tipo só ou tipos que combinam. Todos os tipos
+// aparecem; os com mais ofertas aparecem em dois grupos. Alimentos tem poucas ofertas por dia, por isso vai com Casa.
+const DIVISAO = [
+  ['tecnologia'], ['casa', 'alimentos'], ['moda'], ['beleza'], ['esporte'], ['ferramentas', 'automoveis'],
+  ['bebes'], ['pets'], ['tecnologia'], ['moda', 'beleza'], ['casa', 'ferramentas'],
+];
+const MAXIMO_TIPOS = 3; // mais que isso (ou nenhum marcado) = grupo misturado
+const misturado = temas => !temas.length || temas.length > MAXIMO_TIPOS;
 const temaValido = t => (TEMAS().some(x => x.id === t) ? t : null);
 const destinos = () => new Map(require('./whatsapp').gruposEscolhidos(settings.getAll()).map(d => [String(d.id), d]));
 // Tipos marcados no grupo (nos Grupos de destino). Vazio = recebe de tudo.
 function temasDoGrupo(g, mapa = destinos()) {
   const cats = mapa.get(g.id)?.categorias || [];
   return TEMAS().filter(t => t.categorias.some(c => cats.includes(c))).map(t => t.id);
+}
+// Separa os tipos entre os grupos misturados da série. Cada grupo passa por aqui uma vez só: o que for marcado depois em
+// "Grupos de destino" vale. Grupo que já tem de 1 a 3 tipos fica como está; as lojas marcadas não mudam.
+function separarTipos(lista) {
+  st.separados ||= {};
+  const salvos = require('./whatsapp').gruposEscolhidos(settings.getAll());
+  const mapa = new Map(salvos.map(d => [String(d.id), d]));
+  const daVez = lista.filter(g => mapa.has(g.id) && !st.separados[g.id]);
+  if (!daVez.length) return;
+  const chave = temas => [...temas].sort().join(',');
+  let livres = [...DIVISAO];
+  const usar = temas => { const i = livres.findIndex(d => chave(d) === chave(temas)); if (i >= 0) livres.splice(i, 1); };
+  for (const g of lista) { const t = temasDoGrupo(g, mapa); if (mapa.has(g.id) && !misturado(t)) usar(t); }
+  const feitos = [];
+  for (const g of daVez) {
+    st.separados[g.id] = true;
+    if (!misturado(temasDoGrupo(g, mapa))) continue;
+    if (!livres.length) livres = [...DIVISAO];
+    const temas = livres.shift();
+    mapa.get(g.id).categorias = TEMAS().filter(t => temas.includes(t.id)).flatMap(t => t.categorias);
+    feitos.push(`#${g.numero} ${temas.join(' + ')}`);
+  }
+  if (feitos.length) {
+    settings.set('whatsapp_groups', JSON.stringify(salvos));
+    settings.set('repost_por_tipo', '1'); // a repostagem também respeita os tipos de cada grupo
+    log(`tipos separados: ${feitos.join(', ')}`);
+  }
+  guardar();
 }
 // Grupos que servem para quem gosta deste tipo: os do tipo e os que recebem de tudo. Sem tipo: todos.
 function candidatos(tema, mapa = destinos()) {
@@ -171,8 +207,8 @@ function tipoParaCriar() {
     .find(g => !grupos.some(x => !noLimite(x) && assinatura(x, mapa) === assinatura(g, mapa)));
   if (lotado) {
     const temas = temasDoGrupo(lotado, mapa);
-    if (temas.length) return { de: lotado, temas };
-    // Grupo sem tipo: o novo nasce com 1 a 3 tipos, do tipo que tem menos grupos abertos (empate: o mais escolhido)
+    if (!misturado(temas)) return { de: lotado, temas };
+    // Grupo misturado: o novo nasce com 1 a 3 tipos, do tipo que tem menos grupos abertos (empate: o mais escolhido)
     const abertos = id => grupos.filter(x => !noLimite(x) && temasDoGrupo(x, mapa).includes(id)).length;
     const tema = TEMAS().map(t => t.id).sort((a, b) => abertos(a) - abertos(b) || (st.escolhas[b] || 0) - (st.escolhas[a] || 0))[0];
     return { de: lotado, temas: PACOTES[tema] || [tema] };
@@ -203,6 +239,7 @@ async function rodar() {
   }
   grupos = lista;
   carregadoEm = Date.now();
+  separarTipos(lista);
   guardar();
   if (Date.now() < pausaAte) return;
   const sock = proprio.socket(DONO);
@@ -298,4 +335,4 @@ function iniciar() {
 
 const _paraTestes = ({ lista, estado: e, pausa } = {}) => { if (pausa !== undefined) PAUSA_MS = pausa; if (lista) { grupos = lista; carregadoEm = Date.now(); } if (e) st = { convites: {}, cliques: {}, membros: {}, fotos: {}, temporarias: {}, falta: {}, escolhas: {}, ...e }; };
 
-module.exports = { escolher, escolherGrupo, paraPagina, fotoDoGrupo, FOTO, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, _paraTestes };
+module.exports = { escolher, escolherGrupo, paraPagina, fotoDoGrupo, FOTO, rodada, resumo, iniciar, daSerie, baseDa, tipoParaCriar, temasDisponiveis: () => TEMAS(), PACOTES, DIVISAO, _paraTestes };

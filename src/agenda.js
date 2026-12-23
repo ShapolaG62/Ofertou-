@@ -158,6 +158,14 @@ function arrumarFila(cid = null, s = configDe(cid)) {
 // Grupos por tipo e loja: cada grupo com escolha tem a vez de receber a melhor oferta dele. soTemas: nada que nenhum grupo
 // receba (quando o WhatsApp é a única rede). girar: passa a vez para o próximo grupo.
 const vezDoTema = new Map();
+// Quem está há mais tempo sem receber vai primeiro (nunca recebeu = na frente). Fica no banco: vale depois de reiniciar.
+function porEspera(grupos, cid) {
+  let ultimos = new Map();
+  try {
+    ultimos = new Map(db.all(`SELECT grupo_id, MAX(id) AS ultimo FROM envio_grupo WHERE cliente_id IS ? AND created_at >= datetime('now', '-7 days') GROUP BY grupo_id`, cid).map(r => [r.grupo_id, r.ultimo]));
+  } catch { /* nenhum envio registrado ainda */ }
+  return [...grupos].sort((a, b) => (ultimos.get(String(a.id)) || 0) - (ultimos.get(String(b.id)) || 0));
+}
 const desdeQuando = s => { const h = numeroEntre(s.agenda_novas_horas, 24, 0, 720); return h ? Date.now() - h * 3600000 : 0; };
 // Antes de melhoresOfertas: espera a lista e deixa os nomes das ofertas novas já analisados, aos poucos. Sem isto, a
 // escolha (feita de uma vez) parava o site por 1 a 2 segundos a cada postagem.
@@ -205,10 +213,15 @@ function melhoresOfertas(qtd, excluir, cid = null, s = configDe(cid), { soTemas 
   if (comTema.length) {             // cada grupo com tema, na sua vez
     const inicio = vezDoTema.get(dono(cid)) || 0;
     if (girar) vezDoTema.set(dono(cid), inicio + 1);
-    for (let i = 0; i < comTema.length && out.length < qtd; i++) {
-      const g = comTema[(inicio + i) % comTema.length];
+    const ordem = porEspera(comTema.map((_, i) => comTema[(inicio + i) % comTema.length]), cid);
+    const atendidos = new Set(); // dois grupos do mesmo tipo recebem a mesma oferta: ela já vale pelos dois
+    for (const g of ordem) {
+      if (out.length >= qtd) break;
+      if (atendidos.has(g.id)) continue;
       const r = rows.find(x => whatsapp.grupoRecebe(g, x.categoria, x.store_id) && !out.includes(x.id) && offers.isActive(x.id));
-      if (r) { out.push(r.id); cats.add(r.categoria); }
+      if (!r) continue;
+      out.push(r.id); cats.add(r.categoria);
+      for (const x of comTema) if (whatsapp.grupoRecebe(x, r.categoria, r.store_id)) atendidos.add(x.id);
     }
   }
   for (const r of rows) {           // primeiro uma por categoria

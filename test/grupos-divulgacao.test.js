@@ -56,6 +56,7 @@ test('no limite nasce outro grupo com os mesmos tipos, mas o grupo só sai da li
   ];
   settings.set('whatsapp_groups', JSON.stringify([{ id: '2@g.us', nome: '#2' }, { id: '3@g.us', nome: '#3', categorias: cats('tecnologia') },
     { id: '11@g.us', nome: '#11', categorias: [...cats('moda'), ...cats('beleza')] }, { id: '7@g.us', nome: '#7', categorias: cats('tecnologia') }]));
+  gd._paraTestes({ estado: { separados: { '2@g.us': true } } }); // o dono deixou o #2 recebendo de tudo depois da separação
   await gd.rodada();
   // O #11 chegou no limite e não há outro igual abaixo dele: nasce o #12 com os mesmos tipos e todas as lojas.
   // O #7 (Tecnologia) está cheio, mas o #3 também envia Tecnologia e está abaixo do limite: não cria.
@@ -88,6 +89,29 @@ test('no limite nasce outro grupo com os mesmos tipos, mas o grupo só sai da li
   const r = gd.resumo();
   assert.ok(r.grupos.every(g => g.foto && g.convite && g.temporarias));
   assert.ok(temporarias.every(([, s]) => s === 7 * 24 * 3600));
+});
+
+test('grupos que recebiam de tudo ficam com um tipo ou tipos que combinam, uma vez só', async () => {
+  const antes = grupos, salvosAntes = settings.get('whatsapp_groups');
+  const todas = tg.listar().flatMap(t => t.categorias);
+  grupos = Array.from({ length: 11 }, (_, i) => ({ id: `${500 + i}@g.us`, nome: `🛒 Ofertou! #${i + 1}`, admin: true, membros: 5 }));
+  settings.set('repost_por_tipo', '0');
+  settings.set('whatsapp_groups', JSON.stringify([...grupos.map(g => ({ id: g.id, nome: g.nome, categorias: todas, lojas: ['amazon'] })), { id: '77@g.us', nome: 'Outro grupo', categorias: todas }]));
+  gd._paraTestes({ lista: [], estado: {} });
+  await gd.rodada();
+  const lista = gd.paraPagina();
+  assert.equal(lista.length, 11);
+  assert.ok(lista.every(g => g.tipos.length >= 1 && g.tipos.length <= 3));
+  assert.deepEqual(new Set(lista.flatMap(g => g.tipos.map(t => t.nome))), new Set(tg.listar().map(t => t.nome)), 'nenhum tipo fica sem grupo');
+  assert.deepEqual(destinos()[0], { id: '500@g.us', nome: '🛒 Ofertou! #1', categorias: cats('tecnologia'), lojas: ['amazon'] }, 'as lojas não mudam');
+  assert.equal(destinos().find(d => d.id === '77@g.us').categorias.length, todas.length, 'grupo fora da série não muda');
+  assert.equal(settings.get('repost_por_tipo'), '1');
+  // O que o dono marcar depois vale
+  settings.set('whatsapp_groups', JSON.stringify(destinos().map(d => (d.id === '500@g.us' ? { ...d, categorias: todas } : d))));
+  await gd.rodada();
+  assert.equal(destinos()[0].categorias.length, todas.length);
+  grupos = antes; settings.set('whatsapp_groups', salvosAntes); gd._paraTestes({ lista: [], estado: {} });
+  await gd.rodada();
 });
 
 test('o mesmo aparelho conta um clique a cada 30 minutos', () => {
