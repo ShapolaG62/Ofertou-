@@ -12,16 +12,22 @@ const h = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').repl
 // páginas /g/ dos clientes usam o pixel de cada um).
 const PIXEL_DO_SITE = '1157256280424419';
 
-function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no grupo de ofertas do Ofertou!', grupos = null, site = true } = {}) {
-  const lista = grupos && grupos.length ? grupos : null;
-  const titulo = s.grupo_titulo || tituloPadrao;
-  const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
+// O código do pixel para o <head> e a versão sem JavaScript (vazios quando não há pixel válido)
+function codigoPixel(s, site = true) {
   const informado = String(s.grupo_pixel_meta || '').trim() || (site ? PIXEL_DO_SITE : '');
   const pixel = /^\d{6,20}$/.test(informado) ? informado : '';
   const pixelJs = pixel ? `<!-- Meta Pixel Code -->
 <script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixel}');fbq('track','PageView');</script>
 <!-- End Meta Pixel Code -->` : '';
   const pixelSemJs = pixel ? `<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${pixel}&amp;ev=PageView&amp;noscript=1"></noscript>` : '';
+  return { pixel, pixelJs, pixelSemJs };
+}
+
+function pagina(s, total, { entrar = '/grupo/entrar', tituloPadrao = 'Entre no grupo de ofertas do Ofertou!', grupos = null, site = true } = {}) {
+  const lista = grupos && grupos.length ? grupos : null;
+  const titulo = s.grupo_titulo || tituloPadrao;
+  const texto = s.grupo_texto || 'Promoções de verdade das maiores lojas do Brasil, conferidas várias vezes por dia. É grátis e você sai quando quiser.';
+  const { pixel, pixelJs, pixelSemJs } = codigoPixel(s, site);
   const cartao = g => `<a class="grupo entrar" href="${h(entrar)}?g=${Number(g.numero)}" target="_top" rel="nofollow noopener">
       <span class="foto"><img src="${h(g.foto || '/images/capi-grupo.jpg')}" alt="" width="64" height="64" loading="lazy" decoding="async"><span class="selo">${ICONE_WA}</span></span>
       <span class="info">
@@ -119,4 +125,55 @@ ${pixel ? "  document.querySelectorAll('.entrar').forEach(function (a) { a.addEv
 </body></html>`;
 }
 
-module.exports = { pagina };
+// Link direto de um grupo para os anúncios (/grupo/<número>): registra a visita (PageView) e a entrada (Lead) no pixel e
+// abre o WhatsApp sozinho. Se o pixel for bloqueado ou demorar, abre do mesmo jeito em até 3 segundos; o botão é a reserva.
+function paginaDireta(s, numero) {
+  const { pixel, pixelJs, pixelSemJs } = codigoPixel(s);
+  const destino = `/grupo/entrar?g=${Number(numero)}`;
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+${pixelJs}
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Entre no grupo de ofertas do Ofertou!</title>
+<meta name="description" content="Promoções de verdade das maiores lojas do Brasil, direto no seu WhatsApp. É grátis e você sai quando quiser.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Entre no grupo de ofertas do Ofertou!"><meta property="og:image" content="/images/icon-512.png">
+<link rel="icon" href="/images/favicon-32x32.png">
+<noscript><meta http-equiv="refresh" content="1;url=${destino}"></noscript>
+<script src="/js/tema.js?v=20261335"></script>
+<style>
+  :root { --fundo: #f5f8f6; --texto: #10201a; --suave: #5b6d64; color-scheme: light; }
+  [data-theme="dark"] { --fundo: #0b0f0d; --texto: #eef3f0; --suave: #a3b4ab; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --fundo: #0b0f0d; --texto: #eef3f0; --suave: #a3b4ab; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--fundo); color: var(--texto); font-family: Figtree, system-ui, sans-serif; }
+  main { width: min(400px, 100%); display: grid; justify-items: center; gap: 14px; }
+  h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 900; }
+  p { margin: 0; color: var(--suave); font-size: 16px; line-height: 1.5; }
+  .btn { width: 100%; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 17px; border-radius: 999px; background: #25d366; color: #062b17; font-weight: 900; font-size: 18px; text-decoration: none; }
+  .btn svg { width: 24px; height: 24px; }
+</style></head><body>${pixelSemJs}
+<main>
+  <img src="/images/pet-capi.png" alt="Capi, a mascote do Ofertou!" width="104" height="104">
+  <h1>Abrindo o grupo no WhatsApp…</h1>
+  <p>Se não abrir sozinho, toque no botão.</p>
+  <a class="btn" id="entrar" href="${destino}" target="_top" rel="nofollow noopener">${ICONE_WA}Entrar no grupo</a>
+</main>
+<script>
+(function () {
+  var foi = false;
+  function abrir() { if (foi) return; foi = true; (window.top || window).location.replace('${destino}'); }
+${pixel ? `  try { fbq('track', 'Lead'); } catch (e) {}
+  // Só sai da página depois que o registro da entrada chegou à Meta (ou em 3 segundos, se o pixel for bloqueado ou demorar)
+  var inicio = Date.now();
+  var espera = setInterval(function () {
+    var enviado = false;
+    try { enviado = performance.getEntriesByType('resource').some(function (r) { return /facebook\\.com\\/tr.*[?&]ev=Lead/.test(r.name); }); } catch (e) {}
+    if (!enviado && Date.now() - inicio < 3000) return;
+    clearInterval(espera); abrir();
+  }, 50);` : '  abrir();'}
+})();
+</script>
+</body></html>`;
+}
+
+module.exports = { pagina, paginaDireta };

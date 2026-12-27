@@ -224,6 +224,12 @@ app.get('/grupo/entrar', (req, res) => {
   res.redirect(302, g ? g.link : '/');
 });
 
+// Link direto de um grupo para os anúncios: /grupo/1 registra no pixel da Meta e abre o WhatsApp do grupo 1
+app.get('/grupo/:numero(\\d{1,4})', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.type('html').send(require('./src/paginas/grupo').paginaDireta(require('./src/settings').getAll(), Number(req.params.numero)));
+});
+
 // Página do grupo de cada cliente da ferramenta
 app.get('/g/:slug', (req, res) => {
   const gc = require('./src/grupos-convite');
