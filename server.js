@@ -430,6 +430,8 @@ if (process.env.VERCEL) {
         console.log(`[UPLOADS] ${r.redesenhadas} foto(s) redesenhada(s), ${r.quarentena} arquivo(s) isolado(s) em data/quarentena-uploads`);
       }).catch(e => console.error('[UPLOADS]', e.message));
     }
+    // Links da Magalu guardados com o nome da loja repetido (abriam com erro 500)
+    try { const n = require('./src/offers').corrigirLinksMagalu(); if (n) console.log(`[MAGALU] ${n} link(s) de oferta corrigido(s)`); } catch (e) { console.error('[MAGALU]', e.message); }
     console.log('🔐 Painel: endereço secreto e chave de acesso em data/CHAVE-DO-PAINEL.txt');
     console.log('==================================================\n');
     if (process.env.DISABLE_MINER !== '1') miner.startScheduler();

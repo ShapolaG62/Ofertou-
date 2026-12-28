@@ -196,6 +196,26 @@ function refreshAffiliateLinks() {
   return count;
 }
 
+// Ofertas da Magalu guardadas com o nome da loja a mais no endereço (dava erro 500 na loja): arruma o link ao ligar o site.
+function corrigirLinksMagalu() {
+  const store = getStore('magalu');
+  const s = settings.getAll();
+  const rows = db.all("SELECT id, store_id, store_product_id, original_url, aff_fixed FROM offers WHERE store_id = 'magalu' AND original_url LIKE 'https://www.magazineluiza.com.br/%/%/p/%'");
+  let n = 0;
+  db.transaction(() => {
+    for (const row of rows) {
+      const caminho = store.caminhoDe(row.original_url);
+      if (!caminho) continue;
+      const certo = `https://www.magazineluiza.com.br${caminho}`;
+      if (certo === row.original_url) continue;
+      db.run('UPDATE offers SET original_url = ? WHERE id = ?', certo, row.id);
+      if (!row.aff_fixed) db.run('UPDATE offers SET affiliate_url = ? WHERE id = ?', affiliateFor(store, { ...row, original_url: certo }, s), row.id);
+      n++;
+    }
+  });
+  return n;
+}
+
 // Remove do banco ofertas automáticas que não aparecem há mais de 30 dias.
 // Saiu da promoção (ou da loja): fica fora do site até a mineração achar o produto com desconto de novo.
 // precoNovo (opcional) entra no histórico de preço.
@@ -243,5 +263,5 @@ function reclassifyAll() {
 
 module.exports = {
   retirar,
-  activeClause, saveDeal, listActive, stats, isActive, listForAdmin, refreshAffiliateLinks, purgeOld, reclassifyAll, reclassifyOne,
+  activeClause, saveDeal, listActive, stats, isActive, listForAdmin, refreshAffiliateLinks, corrigirLinksMagalu, purgeOld, reclassifyAll, reclassifyOne,
 };

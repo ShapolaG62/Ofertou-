@@ -11,6 +11,15 @@ const SITE = 'https://www.magazineluiza.com.br';
 
 const lojaDe = s => String(s?.magalu_store || '').trim().toLowerCase().replace(/^https?:\/\/[^/]+\//, '').replace(/\/.*$/, '').replace(/^magazine/, '');
 
+// Só o endereço do produto: "/<nome-do-produto>/p/<código>/<categoria>/…", sem nada antes. Em parte das leituras a Magalu
+// devolve o nome da loja a mais ("/magazinefulano/fulano/<produto>/p/…"), e a página abre com erro 500.
+function caminhoDe(url) {
+  const m = String(url || '').replace(/^https?:\/\/[^/]+/i, '').match(/^\/?((?:[^/?#]+\/)*)p\/([a-z0-9]+)(\/[^?#]*)?/i);
+  if (!m) return null;
+  const nome = m[1].split('/').filter(Boolean).pop() || '';
+  return `/${nome && !/^magazine[^-]*$/i.test(nome) ? `${nome}/` : ''}p/${m[2]}${m[3] || '/'}`;
+}
+
 // Cupom do vendedor: seller.tags → { type: 'coupon', code: 'LEVOU5', discountType: 'percentage' | 'absolute', discountValue: 5 }
 function cupomDe(p) {
   const t = (p.seller?.tags || []).find(x => x && x.type === 'coupon' && x.code && Number(x.discountValue) > 0);
@@ -30,8 +39,8 @@ function parse(produtos) {
     // Sem preço riscado só entra quando o cupom dá o desconto
     if (!p.id || !p.title || p.available === false || !(atual > 0) || (!(anterior > atual) && !cupom)) continue;
     // Caminho do produto sem o nome da loja: vira o link da Magalu (e o link de afiliado é montado a partir dele).
-    const caminho = String(p.path || p.url || '').replace(/^\/magazine[^/]+\//, '/');
-    if (!/\/p\/[a-z0-9]+/i.test(caminho)) continue;
+    const caminho = caminhoDe(p.path || p.url);
+    if (!caminho) continue;
     deals.push(cupons.aplicar({
       store_product_id: String(p.variationId || p.id),
       produto: String(p.title).trim(),
@@ -79,6 +88,7 @@ async function lerProduto(sku, s) {
 }
 
 module.exports = {
+  caminhoDe,
   lerProduto,
   parse,
   id: 'magalu',
@@ -92,8 +102,8 @@ module.exports = {
   // Magazine Você: https://www.magazinevoce.com.br/magazine<loja>/<slug>/p/<sku>/...
   affiliateLink(offer, s) {
     const loja = lojaDe(s);
-    const m = String(offer.original_url).match(/magazineluiza\.com\.br\/(.+)$/i);
-    return loja && m ? `${VOCE}/magazine${loja}/${m[1]}` : offer.original_url;
+    const caminho = /magazineluiza\.com\.br\//i.test(offer.original_url) ? caminhoDe(offer.original_url) : null;
+    return loja && caminho ? `${VOCE}/magazine${loja}${caminho}` : offer.original_url;
   },
   matchesUrl: url => /magazineluiza\.com\.br|magazinevoce\.com\.br|magalu\./i.test(url),
   productIdFromUrl: url => (String(url).match(/\/p\/([a-z0-9]+)/i) || [])[1] || null,
