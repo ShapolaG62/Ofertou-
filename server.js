@@ -349,7 +349,7 @@ app.use('/uploads', require('./src/imagem-segura').guardaUploads, express.static
 {
   const leitor = require('./src/leitor-ml');
   const comChave = (req, res, next) => (leitor.chaveConfere(req.get('x-ofertou-chave')) ? next() : res.status(401).json({ error: 'Chave da extensão inválida.' }));
-  app.get('/api/extensao/ml-pendentes', comChave, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ itens: leitor.pendentes() }); });
+  app.get('/api/extensao/ml-pendentes', comChave, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ itens: leitor.pendentes(String(req.query.v || '').slice(0, 20)) }); });
   app.post('/api/extensao/ml-lidos', comChave, (req, res) => res.json(leitor.receber(req.body?.itens)));
   // Mineração do Mercado Livre pelo Chrome (src/mineracao-ml-chrome.js): termos para buscar e a página de cada busca
   const mlChrome = require('./src/mineracao-ml-chrome');

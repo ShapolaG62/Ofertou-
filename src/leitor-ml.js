@@ -75,11 +75,13 @@ async function aguardar(item, url, ms = 180000) {
   return null;
 }
 
-// Para a extensão: o que falta ler (até 8 por vez)
-function pendentes() {
+// Para a extensão: o que falta ler. A extensão até a 2.18 (não diz a versão) lia os anúncios antes das buscas e o Chrome a
+// desligava no meio: com 5 anúncios a mineração parava. Para ela vão só 2 por vez; da 2.19 em diante, até 8.
+const POR_VEZ = 8, POR_VEZ_ANTIGA = 2;
+function pendentes(versao = '') {
   ultimoContato = Date.now();
   const itens = db.all(`SELECT item, url FROM ml_leituras WHERE lido_em IS NULL AND tentativas < 3 AND pedido_em >= datetime('now', '-20 minutes')
-    AND (entregue_em IS NULL OR entregue_em < datetime('now', ?)) ORDER BY pedido_em LIMIT 8`, `-${REENTREGA_S} seconds`);
+    AND (entregue_em IS NULL OR entregue_em < datetime('now', ?)) ORDER BY pedido_em LIMIT ?`, `-${REENTREGA_S} seconds`, versao ? POR_VEZ : POR_VEZ_ANTIGA);
   for (const i of itens) db.run(`UPDATE ml_leituras SET entregue_em = datetime('now'), tentativas = tentativas + 1 WHERE item = ?`, i.item);
   return itens;
 }

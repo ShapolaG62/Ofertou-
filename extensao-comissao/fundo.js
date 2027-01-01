@@ -153,11 +153,22 @@ function anuncioDaPagina(html) {
   return { produto, preco, preco_anterior: anterior, imagem: meta('og:image') || null, disponivel: !esgotado };
 }
 
+// O Chrome desliga esta parte da extensão ~30 s depois da última chamada de extensão (as pausas e as páginas lidas não
+// contam). Uma chamada leve a cada 15 s mantém tudo ligado até o trabalho do minuto acabar.
+async function semDesligar(trabalho) {
+  const acordada = setInterval(() => { chrome.runtime.getPlatformInfo().catch(() => {}); }, 15000);
+  try { return await trabalho(); } finally { clearInterval(acordada); }
+}
+
+// O trabalho de cada minuto: as buscas e a leitura de anúncios andam juntas, e uma não segura a outra
 async function lerFilaDoSite() {
   const { leitorChave: chave, leitorSite: site } = await chrome.storage.local.get(['leitorChave', 'leitorSite']);
   if (!chave || !site) return;
   const cab = { 'X-Ofertou-Chave': chave };
-  const r = await fetch(`${site}/api/extensao/ml-pendentes`, { headers: cab, cache: 'no-store' });
+  await semDesligar(() => Promise.allSettled([minerarBuscas(site, cab), lerAnuncios(site, cab)]));
+}
+async function lerAnuncios(site, cab) {
+  const r = await fetch(`${site}/api/extensao/ml-pendentes?v=${chrome.runtime.getManifest().version}`, { headers: cab, cache: 'no-store' });
   if (!r.ok) return;
   const { itens = [] } = await r.json();
   const lidos = [];
@@ -174,7 +185,6 @@ async function lerFilaDoSite() {
   if (lidos.length) {
     await fetch(`${site}/api/extensao/ml-lidos`, { method: 'POST', headers: { ...cab, 'Content-Type': 'application/json' }, body: JSON.stringify({ itens: lidos }) });
   }
-  await minerarBuscas(site, cab);
 }
 
 // ── Mineração dos anúncios comuns do Mercado Livre ──
@@ -194,9 +204,6 @@ function soOsProdutos(html) {
 async function minerarBuscas(site, cab) {
   if (minerando) return;
   minerando = true;
-  // O Chrome desliga esta parte da extensão depois de ~30 s sem chamada de extensão (as pausas entre as buscas não
-  // contam): a 4ª busca de cada lote se perdia. Uma chamada leve a cada 15 s mantém tudo ligado até o lote acabar.
-  const acordada = setInterval(() => { chrome.runtime.getPlatformInfo().catch(() => {}); }, 15000);
   try {
     const r = await fetch(`${site}/api/extensao/ml-buscas`, { headers: cab, cache: 'no-store' });
     if (!r.ok) return;
@@ -211,7 +218,7 @@ async function minerarBuscas(site, cab) {
       if (corpo.erro) break; // verificação ou erro do Mercado Livre: tenta de novo no próximo minuto
       await espera(5000);
     }
-  } finally { minerando = false; clearInterval(acordada); }
+  } finally { minerando = false; }
 }
 
 const ligarLeitor = () => chrome.alarms.create(ALARME_LEITOR, { periodInMinutes: 1 });

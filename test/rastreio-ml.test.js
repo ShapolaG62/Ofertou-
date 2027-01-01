@@ -16,7 +16,7 @@ let n = 0;
 const nova = () => { const id = `MLB${4000000000 + ++n}`; return offers.saveDeal(ml, { store_product_id: id, produto: `Panela ${n}`, preco_atual: 100, preco_anterior: 200, original_url: `https://produto.mercadolivre.com.br/MLB-${id.slice(3)}` }); };
 const linha = id => db.get('SELECT * FROM offers WHERE id = ?', id);
 // Faz o papel da extensão: pega a fila e devolve o que leu
-const extensao = leitura => leitor.receber(leitor.pendentes().map(p => ({ item: p.item, produto: 'Panela', ...leitura(p) })));
+const extensao = leitura => leitor.receber(leitor.pendentes('2.19.0').map(p => ({ item: p.item, produto: 'Panela', ...leitura(p) })));
 async function conferir(id, leitura) { const p = rastreio.conferir(linha(id)); extensao(() => leitura); return p; }
 
 test('preço igual fica, preço novo muda, promoção acabada ou anúncio fora do ar sai do site', async () => {
@@ -52,7 +52,9 @@ test('confere 5 de uma vez, sem repetir a mesma oferta', async () => {
   for (let i = 0; i < 7; i++) nova();
   db.run('UPDATE offers SET conferido_em = NULL');
   const p = rastreio.conferirJuntas(rastreio.proxima('mercadolivre'));
-  const fila = leitor.pendentes();
+  const antiga = leitor.pendentes();
+  assert.equal(antiga.length, 2, 'extensão antiga recebe poucos por vez, para a mineração caber no minuto');
+  const fila = [...antiga, ...leitor.pendentes('2.19.0')];
   assert.equal(new Set(fila.map(f => f.item)).size, 5);
   leitor.receber(fila.map(f => ({ item: f.item, produto: 'x', preco: 100, preco_anterior: 200 })));
   assert.deepEqual(await p, Array(5).fill('igual'));
