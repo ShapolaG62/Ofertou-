@@ -169,8 +169,20 @@ async function cached(key, fn) {
 
 // Anúncio mais barato do produto que tenha preço anterior (riscado) informado pelo Mercado Livre.
 // "Sem vendedor ativo" (404) é resposta de verdade (guarda null); falha de limite/rede lança erro (não guarda).
+// Desde o fim de 2026 o Mercado Livre recusa (403) os preços para a chave do site, em todos os produtos. Depois de
+// algumas recusas seguidas a mineração pela API para na hora (antes cada termo fazia 80 pedidos à toa, e a rodada das
+// outras lojas ficava esperando). Passado o descanso, tenta de novo: se o Mercado Livre liberar, volta sozinha.
+const RECUSAS_MAX = 8, DESCANSO_PRECOS_MS = 10 * 60 * 1000;
+const PRECOS_FECHADOS = 'O Mercado Livre não libera mais os preços para a chave do site. As ofertas dele entram pela extensão no seu Chrome.';
+let recusas = 0, recusaEm = 0;
+function precosFechados() {
+  if (recusas >= RECUSAS_MAX && Date.now() - recusaEm >= DESCANSO_PRECOS_MS) recusas = 0;
+  return recusas >= RECUSAS_MAX;
+}
 async function dealFor(productId, token) {
+  if (precosFechados()) throw new Error(PRECOS_FECHADOS);
   const items = await apiGet(`/products/${productId}/items`, token);
+  if (items.status === 403) { recusas++; recusaEm = Date.now(); } else if (ok(items)) recusas = 0;
   if (items.status === 404) return null;
   if (!ok(items)) throw new Error(`anúncios ${items.status}`);
   const best = (items.data.results || [])
@@ -369,8 +381,11 @@ async function search(query, s) {
   if (s.ml_client_id && s.ml_client_secret) {
     // Com a API configurada, uma falha dela fica só neste termo (a mineração segue para os próximos). Não tenta a
     // busca pública: o ML a bloqueia para servidores, e o bloqueio fazia a loja inteira parar.
+    if (precosFechados()) return { status: 'blocked', deals: [], message: PRECOS_FECHADOS };
     try {
-      return { status: 'ok', deals: await searchApi(query, s), message: 'via API oficial' };
+      const deals = await searchApi(query, s);
+      if (!deals.length && precosFechados()) return { status: 'blocked', deals: [], message: PRECOS_FECHADOS };
+      return { status: 'ok', deals, message: 'via API oficial' };
     } catch (err) {
       return { status: 'error', deals: [], message: `API oficial falhou neste termo: ${err.message}` };
     }
@@ -412,6 +427,7 @@ async function dadosDoAnuncio(itemId, s) {
 }
 
 module.exports = {
+  _paraTestes: ({ recusaEm: em } = {}) => { if (em !== undefined) recusaEm = em; else { recusas = 0; cache.clear(); } },
   parseHtml,
   dealsNordic,
   buscasRelacionadas,

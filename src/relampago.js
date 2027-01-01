@@ -251,6 +251,7 @@ function iniciar({ radar: comRadar = true, postar = true } = {}) {
   const passo = () => {
     try { varrer(); } catch (err) { log(err.message); }
     try { require('./aviso-ml').verificar(); } catch (err) { log(err.message); }
+    try { require('./mineracao-ml-chrome').vigiar(); } catch (err) { log(err.message); }
     if (comRadar) radar().catch(err => log(err.message));
     if (postar) despachar().catch(err => log(err.message));
   };

@@ -186,6 +186,29 @@ function aprender(origem, relacionadas) {
   return novos;
 }
 
+// A extensão é a única fonte das ofertas do Mercado Livre: sem nenhuma busca há 3 horas, avisa no sino do painel
+// (no máximo um aviso a cada 6 horas; some quando a extensão volta a buscar).
+const PARADA_MS = 3 * 3600000;
+function vigiar(agoraMs = Date.now()) {
+  if (!ligada()) return false;
+  const { notificar } = require('./ganhos'); // cria a tabela de avisos
+  const st = ler(ESTADO, {});
+  const ultima = Date.parse(st.ultima || '') || 0;
+  if (!ultima) return false; // nunca usou a extensão
+  if (agoraMs - ultima < PARADA_MS) {
+    require('./db').run("UPDATE admin_notificacoes SET lida = 1 WHERE tipo = 'ml-chrome' AND lida = 0");
+    return false;
+  }
+  const horas = Math.floor((agoraMs - ultima) / 3600000);
+  const ativa = require('./leitor-ml').ativa();
+  return notificar({
+    chave: `ml-chrome-${Math.floor(agoraMs / (6 * 3600000))}`, tipo: 'ml-chrome', semEmail: true,
+    titulo: 'O Mercado Livre parou de entrar no site',
+    texto: `Faz ${horas} horas que a extensão não traz uma busca. ${ativa && st.erro ? `Motivo: ${st.erro}` : 'Abra o Chrome com a extensão, confira se está logado no Mercado Livre e entre no painel uma vez.'}`,
+    link: '/admin#mining',
+  });
+}
+
 // Situação para o Painel → Mineração
 function estado() {
   const st = ler(ESTADO, {});
@@ -201,4 +224,4 @@ function estado() {
   };
 }
 
-module.exports = { proximos, receber, priorizar, estado, aprender, limparAprendidos, termoRuim, distancia, urlDaBusca, MAX_HTML };
+module.exports = { vigiar, proximos, receber, priorizar, estado, aprender, limparAprendidos, termoRuim, distancia, urlDaBusca, MAX_HTML };
