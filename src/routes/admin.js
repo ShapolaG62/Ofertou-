@@ -512,6 +512,7 @@ router.post('/api/admin/acessos/geoip/atualizar', (req, res) => {
 const avisos = require('../avisos');
 const respostaAvisos = () => ({ avisos: avisos.listar(), tipos: avisos.TIPOS, publicos: avisos.PUBLICOS, frequencias: avisos.FREQUENCIAS, max: avisos.MAX_ATIVOS });
 // Rastreio de preços (Painel → Mineração)
+router.get('/api/admin/ml-ritmo', (req, res) => res.json(require('../mineracao-ml-chrome').painelRitmo()));
 router.get('/api/admin/rastreio', (req, res) => res.json(require('../rastreio-precos').painel()));
 
 // Área quente: mapa de calor, áreas e produtos mais clicados, mais procurados e a prioridade de mineração

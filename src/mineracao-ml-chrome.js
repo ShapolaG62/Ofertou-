@@ -4,7 +4,9 @@
 // verificação anti-robô quando quem abre é o servidor. No Chrome do administrador a busca abre normalmente.
 // Então, a cada minuto, a extensão pega aqui alguns termos de busca, abre a busca do Mercado Livre de cada um e devolve
 // a página; o site lê os cards (preço, preço riscado, foto) e grava as ofertas como a mineração comum.
+const db = require('./db');
 const settings = require('./settings');
+const ritmo = require('./ritmo-ml');
 const offers = require('./offers');
 
 const ESTADO = 'ml_chrome_estado';         // { cursor, buscas, encontradas, gravadas, ultima, ultimo_termo, erro, erro_em } (interna)
@@ -93,10 +95,15 @@ function receber({ query, html, erro } = {}) {
   const s = settings.getAll();
   const cat = (settings.getSearchTerms().find(t => t.query === q) || {}).cat || null;
   const deals = store.parseHtml(html.slice(0, MAX_HTML));
-  let gravadas = 0;
+  let gravadas = 0, entraram = 0;
   for (const deal of deals) {
-    try { if (offers.saveDeal(store, deal, { settings: s, catHint: cat })) gravadas++; } catch { /* oferta com problema: segue */ }
+    try {
+      const antes = db.get('SELECT id FROM offers WHERE store_id = ? AND store_product_id = ?', store.id, String(deal.store_product_id));
+      const jaEstava = antes ? offers.isActive(antes.id) : false;
+      if (offers.saveDeal(store, deal, { settings: s, catHint: cat })) { gravadas++; if (!jaEstava) entraram++; }
+    } catch { /* oferta com problema: segue */ }
   }
+  try { ritmo.anotar({ vistas: gravadas, entraram }); } catch { /* a contagem não atrapalha as ofertas */ }
   // Termos novos de "Outras pessoas pesquisaram" (uma falha aqui não atrapalha as ofertas)
   try { aprender(q, store.buscasRelacionadas ? store.buscasRelacionadas(html.slice(0, MAX_HTML)) : []); } catch { /* segue */ }
   // Página aberta sem nenhum card: o Mercado Livre mudou a página ou pediu verificação
@@ -186,28 +193,35 @@ function aprender(origem, relacionadas) {
   return novos;
 }
 
-// A extensão é a única fonte das ofertas do Mercado Livre: sem nenhuma busca há 3 horas, avisa no sino do painel
-// (no máximo um aviso a cada 6 horas; some quando a extensão volta a buscar).
-const PARADA_MS = 3 * 3600000;
-function vigiar(agoraMs = Date.now()) {
+// A extensão é a única fonte das ofertas do Mercado Livre: 30 minutos sem busca, com poucas buscas ou com buscas sem
+// ofertas viram aviso no sino do painel (no máximo um a cada 3 horas; some quando o ritmo volta ao normal).
+const ultimaBusca = () => Date.parse(ler(ESTADO, {}).ultima || '') || 0;
+function vigiar(agoraMs = Date.now(), desde) {
   if (!ligada()) return false;
   const { notificar } = require('./ganhos'); // cria a tabela de avisos
+  ritmo.fotografar(agoraMs);
   const st = ler(ESTADO, {});
-  const ultima = Date.parse(st.ultima || '') || 0;
+  const ultima = ultimaBusca();
   if (!ultima) return false; // nunca usou a extensão
-  if (agoraMs - ultima < PARADA_MS) {
-    require('./db').run("UPDATE admin_notificacoes SET lida = 1 WHERE tipo = 'ml-chrome' AND lida = 0");
+  const sit = ritmo.situacao({ ultima, agoraMs, desde });
+  if (sit === 'medindo') return false;
+  if (sit === 'normal') {
+    db.run("UPDATE admin_notificacoes SET lida = 1 WHERE tipo = 'ml-chrome' AND lida = 0");
     return false;
   }
-  const horas = Math.floor((agoraMs - ultima) / 3600000);
+  const min = Math.floor((agoraMs - ultima) / 60000);
+  const tempo = min < 120 ? `${min} minutos` : `${Math.floor(min / 60)} horas`;
   const ativa = require('./leitor-ml').ativa();
-  return notificar({
-    chave: `ml-chrome-${Math.floor(agoraMs / (6 * 3600000))}`, tipo: 'ml-chrome', semEmail: true,
-    titulo: 'O Mercado Livre parou de entrar no site',
-    texto: `Faz ${horas} horas que a extensão não traz uma busca. ${ativa && st.erro ? `Motivo: ${st.erro}` : 'Na VPS, abra o mineracao-ml-vps.bat (ou o Chrome com a extensão no seu computador), confira se está logado no Mercado Livre e entre no painel uma vez.'}`,
-    link: '/admin#mining',
-  });
+  const oQueFazer = ativa && st.erro ? `Motivo: ${st.erro}. Abra o Mercado Livre no Chrome da mineração e resolva o que ele pedir.`
+    : 'Na VPS, confira se o Chrome da mineração está aberto (mineracao-ml-vps.bat) e logado no Mercado Livre.';
+  const [titulo, texto] = {
+    parado: ['O Mercado Livre parou de entrar no site', `Faz ${tempo} que a extensão não traz uma busca.`],
+    vazio: ['O Mercado Livre está vindo sem ofertas', 'As buscas dos últimos 30 minutos abriram, mas nenhuma trouxe ofertas.'],
+    fraco: ['O Mercado Livre está entrando devagar', 'Nos últimos 30 minutos vieram bem menos buscas que o normal.'],
+  }[sit];
+  return notificar({ chave: `ml-chrome-${sit}-${Math.floor(agoraMs / (3 * 3600000))}`, tipo: 'ml-chrome', semEmail: true, titulo, texto: `${texto} ${oQueFazer}`, link: '/admin#mining' });
 }
+const painelRitmo = () => ritmo.painel({ ultima: ultimaBusca(), ligada: ligada() });
 
 // Situação para o Painel → Mineração
 function estado() {
@@ -224,4 +238,4 @@ function estado() {
   };
 }
 
-module.exports = { vigiar, proximos, receber, priorizar, estado, aprender, limparAprendidos, termoRuim, distancia, urlDaBusca, MAX_HTML };
+module.exports = { vigiar, painelRitmo, proximos, receber, priorizar, estado, aprender, limparAprendidos, termoRuim, distancia, urlDaBusca, MAX_HTML };

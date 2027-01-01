@@ -127,6 +127,12 @@
   }
   .rt-barra { display: inline-block; vertical-align: middle; width: 70px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-left: 6px; }
   .rt-barra i { display: block; height: 100%; background: #22c55e; }
+  .mr-grafico { display: flex; align-items: stretch; gap: 2px; height: 170px; margin-top: 14px; }
+  .mr-grafico button { flex: 1 1 0; min-width: 0; min-height: 0; padding: 0 0 20px; border: 0; border-radius: 4px; background: none; position: relative; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .mr-grafico i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--green); opacity: .55; }
+  .mr-grafico button:hover i, .mr-grafico button[aria-pressed="true"] i { opacity: 1; }
+  .mr-grafico button[aria-pressed="true"] { background: var(--green-soft); }
+  .mr-grafico small { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); color: var(--muted); font-size: 12px; white-space: nowrap; }
   .offer-img { width: 46px; height: 46px; object-fit: contain; background: #fff; border-radius: 8px; }
   .offer-title { max-width: 420px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .old { color: var(--dim); text-decoration: line-through; font-size: 12px; }
@@ -994,6 +1000,14 @@
           </div>
         </div>
         <div class="grid" id="store-cards" style="margin-top:8px"></div>
+      </div>
+      <div class="panel">
+        <h2>Ritmo do Mercado Livre</h2>
+        <p class="hint">Quantas ofertas entraram em cada hora. Se as buscas pararem ou caírem muito por uns 30 minutos, chega um aviso no sino. Depois da primeira volta nos termos é normal entrar menos: o que importa é o total no site ficar estável.</p>
+        <p style="margin:8px 0"><span class="badge b-none" id="mr-situacao">—</span></p>
+        <div class="rt-resumo" id="mr-resumo"></div>
+        <div class="mr-grafico" id="mr-grafico" role="group" aria-label="Ofertas que entraram por hora, últimas 24 horas"></div>
+        <p class="hint" id="mr-legenda" aria-live="polite"></p>
       </div>
       <div class="panel">
         <h2>Rastreio de preços</h2>

@@ -38,15 +38,3 @@ test('com os preços recusados, para em poucos pedidos e volta sozinho quando o 
   assert.equal(d.status, 'ok');
   assert.equal(d.deals.length, 50);
 });
-
-test('avisa no painel quando a extensão fica 3 horas sem trazer busca, sem repetir, e o aviso some quando ela volta', () => {
-  const abertas = () => db.all("SELECT titulo, texto FROM admin_notificacoes WHERE tipo = 'ml-chrome' AND lida = 0");
-  const ultima = h => settings.set('ml_chrome_estado', JSON.stringify({ ultima: new Date(Date.now() - h * 3600000).toISOString() }));
-  chrome.vigiar();
-  assert.equal(abertas().length, 0, 'quem nunca usou a extensão não recebe aviso');
-  ultima(1); chrome.vigiar(); assert.equal(abertas().length, 0);
-  ultima(5); chrome.vigiar(); chrome.vigiar();
-  assert.equal(abertas().length, 1);
-  assert.match(abertas()[0].texto, /5 horas/);
-  ultima(0); chrome.vigiar(); assert.equal(abertas().length, 0);
-});

@@ -243,7 +243,7 @@ $$('.tab').forEach(t => t.addEventListener('click', () => {
   if (t.dataset.tab === 'chatmod' && !$('#mod-quadro').src) $('#mod-quadro').src = '/moderacao?embed=1';
   if (t.dataset.tab === 'dash') loadDashboard();
   mostrarNumerosAba(t.dataset.tab);
-  if (t.dataset.tab === 'mining') { loadStores(); rtCarregar().catch(() => {}); }
+  if (t.dataset.tab === 'mining') { loadStores(); mrCarregar().catch(() => {}); rtCarregar().catch(() => {}); }
   if (t.dataset.tab === 'equipe' && !$('#eq-quadro').src) $('#eq-quadro').src = '/equipe?embed=1';
   if (t.dataset.tab === 'users') { loadUsers(); loadModLog(); }
   if (t.dataset.tab === 'ads') loadAds();
@@ -2963,6 +2963,36 @@ $('#aq-form')?.addEventListener('change', e => (e.target.name === 'dias' ? aqCar
 let aqRedim;
 addEventListener('resize', () => { clearTimeout(aqRedim); aqRedim = setTimeout(() => { if (AQ.mapa && !$('[data-body="aq"]').classList.contains('hidden')) aqMapa().catch(() => {}); }, 250); });
 
+
+// ── Ritmo do Mercado Livre (src/ritmo-ml.js) ────────────────────────────────
+const MR_SIT = {
+  normal: ['ok', 'Ritmo normal'], fraco: ['blocked', 'Entrando devagar'], vazio: ['error', 'Buscas sem ofertas'], parado: ['error', 'Parado'],
+  medindo: ['none', 'Medindo (leva uns 40 min)'], desligado: ['disabled', 'Desligado'],
+};
+let MR = null, mrEscolhida = null; // hora tocada no gráfico
+function mrLegenda() {
+  const n = v => Number(v || 0).toLocaleString('pt-BR');
+  const h = MR.horas[mrEscolhida ?? MR.horas.length - 1];
+  $('#mr-legenda').innerHTML = h.entraram === null ? `<b>${h.hora}h</b>: sem medição nesta hora.`
+    : `<b>${h.hora}h${h.atual ? ' (agora)' : ''}</b>: ${n(h.entraram)} ofertas entraram, em ${n(h.buscas)} buscas · ${n(h.vistas)} preços vistos`;
+  $('#mr-grafico').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === (mrEscolhida ?? MR.horas.length - 1))));
+}
+async function mrCarregar() {
+  const d = MR = await api('/api/admin/ml-ritmo');
+  const n = v => Number(v || 0).toLocaleString('pt-BR');
+  const [cor, rotulo] = MR_SIT[d.situacao] || MR_SIT.medindo;
+  $('#mr-situacao').className = `badge b-${cor}`;
+  $('#mr-situacao').textContent = rotulo;
+  const dif = d.no_ar_ontem === null ? '' : ` (ontem nesta hora: ${n(d.no_ar_ontem)})`;
+  $('#mr-resumo').innerHTML = `<div><b>${n(d.no_ar)}</b><span>no site agora${dif}</span></div><div><b>${n(d.ultima_hora.entraram)}</b><span>entraram na última hora</span></div>
+    <div><b>${n(d.ultima_hora.buscas)}</b><span>buscas na última hora (máximo ${n(d.esperadas_hora)})</span></div>`;
+  const max = Math.max(1, ...d.horas.map(h => h.entraram || 0));
+  $('#mr-grafico').innerHTML = d.horas.map((h, i) => `<button type="button" data-i="${i}" class="${h.atual ? 'atual' : ''}" aria-label="${h.hora}h: ${h.entraram === null ? 'sem medição' : `${n(h.entraram)} ofertas entraram`}">
+    <i style="height:${h.entraram ? Math.max(3, Math.round(h.entraram / max * 100)) : 0}%"></i><small>${(d.horas.length - 1 - i) % 4 === 0 ? `${h.hora}h` : ''}</small></button>`).join('');
+  mrLegenda();
+}
+$('#mr-grafico')?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { mrEscolhida = Number(b.dataset.i); mrLegenda(); } });
+setInterval(() => { if (!document.hidden && $('#mr-grafico')?.offsetParent) mrCarregar().catch(() => {}); }, 60000);
 
 // ── Rastreio de preços (src/rastreio-precos.js) ─────────────────────────────
 async function rtCarregar() {
