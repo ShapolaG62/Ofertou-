@@ -152,3 +152,14 @@ pm2 restart ofertas-do-gp
 ```
 
 Errou a senha 5 vezes? O IP fica bloqueado por 15 minutos; `pm2 restart ofertas-do-gp` libera na hora.
+
+## Mercado Livre 24 horas na VPS
+
+O Mercado Livre não libera os preços para o servidor do site. Quem traz as ofertas e confere os preços é a extensão, num Chrome aberto dentro da VPS.
+
+1. Instale o Google Chrome na VPS, se ainda não tiver.
+2. Na pasta do site, abra `mineracao-ml-vps.bat`. Ele abre um Chrome separado.
+3. Só na primeira vez: em `chrome://extensions`, ligue o **Modo do desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extensao-comissao` do site. Entre no Mercado Livre e, no Ofertou!, abra o Painel uma vez.
+4. Deixe a janela preta aberta (pode minimizar). Para sair da VPS, feche a área de trabalho remota no X; não use "Sair" nem "Encerrar sessão".
+
+Ele abre sozinho quando alguém entra no Windows. Se a VPS reiniciar, entre nela uma vez. Se o Mercado Livre pedir verificação, resolva nesse Chrome: o Painel avisa no sino depois de 3 horas sem buscas. Para parar de abrir sozinho: `mineracao-ml-vps.bat -Tirar`.

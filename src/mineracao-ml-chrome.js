@@ -204,7 +204,7 @@ function vigiar(agoraMs = Date.now()) {
   return notificar({
     chave: `ml-chrome-${Math.floor(agoraMs / (6 * 3600000))}`, tipo: 'ml-chrome', semEmail: true,
     titulo: 'O Mercado Livre parou de entrar no site',
-    texto: `Faz ${horas} horas que a extensão não traz uma busca. ${ativa && st.erro ? `Motivo: ${st.erro}` : 'Abra o Chrome com a extensão, confira se está logado no Mercado Livre e entre no painel uma vez.'}`,
+    texto: `Faz ${horas} horas que a extensão não traz uma busca. ${ativa && st.erro ? `Motivo: ${st.erro}` : 'Na VPS, abra o mineracao-ml-vps.bat (ou o Chrome com a extensão no seu computador), confira se está logado no Mercado Livre e entre no painel uma vez.'}`,
     link: '/admin#mining',
   });
 }

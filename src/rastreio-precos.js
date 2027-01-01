@@ -47,12 +47,33 @@ function proxima(loja) {
 
 const comLimite = p => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(() => r(null), LIMITE_MS); })]).finally(() => clearTimeout(t)); };
 
+// Mercado Livre: a API recusa os preços para a chave do site, então quem lê a página do anúncio é a extensão do Chrome
+// (src/leitor-ml.js), várias ao mesmo tempo porque ela pega a fila uma vez por minuto. Mesma resposta de lerNaLoja.
+const ML = 'mercadolivre';
+const ML_JUNTAS = 5;
+const ML_ESPERA_MS = 180000;
+async function lerMlPelaExtensao(o) {
+  const item = `MLB${String(o.store_product_id).replace(/^MLB/i, '')}`;
+  const d = await require('./leitor-ml').aguardar(item, o.original_url, ML_ESPERA_MS);
+  if (!d) return null;
+  if (d.disponivel === false) return { disponivel: false };
+  if (!(d.preco > 0)) return null;
+  // Oferta com cupom: a página mostra o preço sem ele. Se esse não mudou, a oferta continua igual, com o cupom
+  const semCupom = o.cupom_codigo ? Number(o.preco_sem_cupom) : 0;
+  if (semCupom > 0 && Math.abs(d.preco - semCupom) / semCupom <= TOLERANCIA) return { deal: { preco_atual: Number(o.preco_atual), preco_anterior: Number(o.preco_anterior) } };
+  if (!(d.preco_anterior > d.preco)) {
+    // Mesmo preço, mas a página não mostrou o riscado: pode ser só a leitura que falhou, não tira. Preço maior: acabou a promoção.
+    return d.preco > Number(o.preco_atual) * (1 + TOLERANCIA) ? { disponivel: false } : null;
+  }
+  return { deal: { preco_atual: d.preco, preco_anterior: d.preco_anterior } };
+}
+
 // Confere uma oferta. Resposta: 'igual' | 'mudou' | 'retirada' | 'falha'
 async function conferir(o, s = settings.getAll()) {
   const { getStore } = require('./stores');
   const store = getStore(o.store_id);
   let r = null;
-  try { r = store ? await comLimite(lerNaLoja(store, o.original_url, o.store_product_id)) : null; } catch (err) { log(`${o.store_id} ${o.id}: ${err.message}`); r = null; }
+  try { r = !store ? null : o.store_id === ML ? await lerMlPelaExtensao(o) : await comLimite(lerNaLoja(store, o.original_url, o.store_product_id)); } catch (err) { log(`${o.store_id} ${o.id}: ${err.message}`); r = null; }
   if (!r) {
     db.run(`UPDATE offers SET conferido_em = datetime('now', '-${RECONFERIR_HORAS - 1} hours') WHERE id = ?`, o.id); // tenta de novo em ~1 h
     return 'falha';
@@ -71,35 +92,51 @@ async function conferir(o, s = settings.getAll()) {
 
 async function loopLoja(loja) {
   const st = ESTADO[loja] = ESTADO[loja] || { falhasSeguidas: 0, descansaAte: 0, ultima: null, rodando: true };
+  const daExtensao = loja === ML;
   while (ligado) {
     if (settings.get('rastreio_ativo') === '0') { await espera(60000); continue; }
     if (Date.now() < st.descansaAte) { await espera(60000); continue; }
+    if (daExtensao && !require('./leitor-ml').ativa()) { await espera(60000); continue; } // sem o Chrome ligado não há quem leia
     const o = proxima(loja);
     if (!o) { await espera(5 * 60000); continue; } // tudo conferido: espera aparecerem ofertas novas
-    const resultado = await conferir(o);
-    st.ultima = new Date().toISOString();
-    contar(loja, { igual: 'iguais', mudou: 'mudaram', retirada: 'retiradas', falha: 'falhas' }[resultado]);
-    if (resultado === 'mudou' || resultado === 'retirada') mudouAlgo = true;
-    // Trava: se quase tudo que a loja confere sai do site, a leitura da loja provavelmente quebrou (mudaram a página).
-    // Para de retirar dessa loja por 6 horas e avisa no painel, em vez de apagar ofertas boas.
-    st.ultimas = [...(st.ultimas || []), resultado].slice(-40);
-    if (st.ultimas.length >= 40 && st.ultimas.filter(r => r === 'retirada').length >= 36) {
-      st.descansaAte = Date.now() + 6 * 3600000; st.ultimas = [];
-      log(`${loja}: 36 de 40 conferidas saíram do site, pausa 6 horas (a leitura da loja pode ter mudado)`);
-      try {
-        db.run(`INSERT OR IGNORE INTO admin_notificacoes (tipo, chave, titulo, texto, link) VALUES ('mineracao', ?, ?, ?, '/admin#mining')`,
-          `rastreio-trava-${loja}-${hoje()}`, 'Rastreio de preços pausado numa loja', `Na ${loja}, quase todas as ofertas conferidas pareciam fora da promoção. O rastreio dessa loja parou por 6 horas para não tirar ofertas boas do site.`);
-      } catch { /* sem a tabela de avisos */ }
-    }
-    if (resultado === 'falha') {
-      if (++st.falhasSeguidas >= FALHAS_PARA_DESCANSAR) {
-        st.descansaAte = Date.now() + DESCANSO_MS; st.falhasSeguidas = 0;
-        log(`${loja}: ${FALHAS_PARA_DESCANSAR} leituras sem resposta seguidas, descansa 30 minutos`);
-      }
-    } else st.falhasSeguidas = 0;
+    for (const resultado of daExtensao ? await conferirJuntas(o) : [await conferir(o)]) anotar(loja, st, resultado);
     await espera(PAUSA_MS[loja] || 5000);
   }
   st.rodando = false;
+}
+
+// A primeira já veio da fila; as outras são reservadas (conferido_em agora) para a fila não devolver a mesma
+async function conferirJuntas(primeira) {
+  const lote = [];
+  for (let o = primeira; o && lote.length < ML_JUNTAS; o = lote.length < ML_JUNTAS ? proxima(ML) : null) {
+    lote.push(o);
+    db.run(`UPDATE offers SET conferido_em = datetime('now') WHERE id = ?`, o.id);
+  }
+  return Promise.all(lote.map(o => conferir(o)));
+}
+
+// Guarda o resultado de uma conferência e as travas da loja
+function anotar(loja, st, resultado) {
+  st.ultima = new Date().toISOString();
+  contar(loja, { igual: 'iguais', mudou: 'mudaram', retirada: 'retiradas', falha: 'falhas' }[resultado]);
+  if (resultado === 'mudou' || resultado === 'retirada') mudouAlgo = true;
+  // Trava: se quase tudo que a loja confere sai do site, a leitura da loja provavelmente quebrou (mudaram a página).
+  // Para de retirar dessa loja por 6 horas e avisa no painel, em vez de apagar ofertas boas.
+  st.ultimas = [...(st.ultimas || []), resultado].slice(-40);
+  if (st.ultimas.length >= 40 && st.ultimas.filter(r => r === 'retirada').length >= 36) {
+    st.descansaAte = Date.now() + 6 * 3600000; st.ultimas = [];
+    log(`${loja}: 36 de 40 conferidas saíram do site, pausa 6 horas (a leitura da loja pode ter mudado)`);
+    try {
+      db.run(`INSERT OR IGNORE INTO admin_notificacoes (tipo, chave, titulo, texto, link) VALUES ('mineracao', ?, ?, ?, '/admin#mining')`,
+        `rastreio-trava-${loja}-${hoje()}`, 'Rastreio de preços pausado numa loja', `Na ${loja}, quase todas as ofertas conferidas pareciam fora da promoção. O rastreio dessa loja parou por 6 horas para não tirar ofertas boas do site.`);
+    } catch { /* sem a tabela de avisos */ }
+  }
+  if (resultado === 'falha') {
+    if (++st.falhasSeguidas >= FALHAS_PARA_DESCANSAR) {
+      st.descansaAte = Date.now() + DESCANSO_MS; st.falhasSeguidas = 0;
+      log(`${loja}: ${FALHAS_PARA_DESCANSAR} leituras sem resposta seguidas, descansa 30 minutos`);
+    }
+  } else st.falhasSeguidas = 0;
 }
 
 function iniciar() {
@@ -136,4 +173,4 @@ function painel() {
 
 setInterval(() => db.run('DELETE FROM rastreio_dia WHERE dia < ?', new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10)), 24 * 3600000).unref();
 
-module.exports = { iniciar, parar, conferir, proxima, painel, LOJAS_COM_LEITURA };
+module.exports = { iniciar, parar, conferir, conferirJuntas, proxima, painel, LOJAS_COM_LEITURA };
