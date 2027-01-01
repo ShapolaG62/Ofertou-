@@ -160,6 +160,17 @@ async function semDesligar(trabalho) {
   try { return await trabalho(); } finally { clearInterval(acordada); }
 }
 
+// Pedido ao site com limite de tempo: se ele não responder (site sendo atualizado), solta e tenta no minuto seguinte.
+// Sem isso a extensão ficava esperando e as buscas dos minutos seguintes não começavam.
+async function aoSite(url, opcoes = {}) {
+  const parar = new AbortController();
+  const relogio = setTimeout(() => parar.abort(), 20000);
+  try {
+    const r = await fetch(url, { ...opcoes, signal: parar.signal });
+    return { ok: r.ok, dados: r.ok ? await r.json().catch(() => ({})) : {} };
+  } finally { clearTimeout(relogio); }
+}
+
 // O trabalho de cada minuto: as buscas e a leitura de anúncios andam juntas, e uma não segura a outra
 async function lerFilaDoSite() {
   const { leitorChave: chave, leitorSite: site } = await chrome.storage.local.get(['leitorChave', 'leitorSite']);
@@ -168,9 +179,9 @@ async function lerFilaDoSite() {
   await semDesligar(() => Promise.allSettled([minerarBuscas(site, cab), lerAnuncios(site, cab)]));
 }
 async function lerAnuncios(site, cab) {
-  const r = await fetch(`${site}/api/extensao/ml-pendentes?v=${chrome.runtime.getManifest().version}`, { headers: cab, cache: 'no-store' });
+  const r = await aoSite(`${site}/api/extensao/ml-pendentes?v=${chrome.runtime.getManifest().version}`, { headers: cab, cache: 'no-store' });
   if (!r.ok) return;
-  const { itens = [] } = await r.json();
+  const { itens = [] } = r.dados;
   const lidos = [];
   for (const it of itens.slice(0, 8)) {
     let url;
@@ -183,7 +194,7 @@ async function lerAnuncios(site, cab) {
     await espera(1500);
   }
   if (lidos.length) {
-    await fetch(`${site}/api/extensao/ml-lidos`, { method: 'POST', headers: { ...cab, 'Content-Type': 'application/json' }, body: JSON.stringify({ itens: lidos }) });
+    await aoSite(`${site}/api/extensao/ml-lidos`, { method: 'POST', headers: { ...cab, 'Content-Type': 'application/json' }, body: JSON.stringify({ itens: lidos }) });
   }
 }
 
@@ -205,16 +216,16 @@ async function minerarBuscas(site, cab) {
   if (minerando) return;
   minerando = true;
   try {
-    const r = await fetch(`${site}/api/extensao/ml-buscas`, { headers: cab, cache: 'no-store' });
+    const r = await aoSite(`${site}/api/extensao/ml-buscas`, { headers: cab, cache: 'no-store' });
     if (!r.ok) return;
-    const { buscas = [] } = await r.json();
+    const { buscas = [] } = r.dados;
     for (const b of buscas.slice(0, 10)) {
       let url;
       try { url = new URL(b.url); } catch { continue; }
       if (url.protocol !== 'https:' || url.hostname !== 'lista.mercadolivre.com.br') continue;
       let corpo;
       try { corpo = { query: b.query, html: soOsProdutos(await buscar(url.href)) }; } catch (err) { corpo = { query: b.query, erro: String(err?.message || err).slice(0, 200) }; }
-      await fetch(`${site}/api/extensao/ml-busca`, { method: 'POST', headers: { ...cab, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      await aoSite(`${site}/api/extensao/ml-busca`, { method: 'POST', headers: { ...cab, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
       if (corpo.erro) break; // verificação ou erro do Mercado Livre: tenta de novo no próximo minuto
       await espera(5000);
     }
